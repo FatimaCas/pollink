@@ -14,6 +14,10 @@ export interface JoinRequestRepository {
   // grupo la más reciente arriba.
   requestsForProject(projectId: string): Promise<JoinRequest[]>;
 
+  // Las solicitudes que hizo `userId`, de la más reciente a la más vieja. Lo usa
+  // «Otros proyectos → Pendientes» (C) para mostrar a qué se postuló.
+  requestsOf(userId: string): Promise<JoinRequest[]>;
+
   // Cuántas pendientes tiene el proyecto (el «(5) Solicitudes» de la tarjeta).
   pendingCount(projectId: string): Promise<number>;
 

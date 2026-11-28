@@ -23,6 +23,8 @@ export type RootStackParamList = {
   // A · auth
   Login: undefined;
   Register: undefined;
+  // Guardar la cuenta de invitado (correo y contraseña).
+  UpgradeAccount: undefined;
 
   // A · discover y requests
   ApplicationSent: { projectId: string };

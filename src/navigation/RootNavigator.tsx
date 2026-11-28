@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import LoginScreen from "../features/auth/presentation/screens/LoginScreen";
 import RegisterScreen from "../features/auth/presentation/screens/RegisterScreen";
+import UpgradeAccountScreen from "../features/auth/presentation/screens/UpgradeAccountScreen";
 import ApplicationSentScreen from "../features/discover/presentation/screens/ApplicationSentScreen";
 import DiscoverScreen from "../features/discover/presentation/screens/DiscoverScreen";
 import ExploreScreen from "../features/discover/presentation/screens/ExploreScreen";
@@ -145,6 +146,7 @@ export default function RootNavigator() {
       {/* A · auth */}
       <Stack.Screen name="Login" component={LoginScreen} options={{ title: "Entrar", presentation: "modal" }} />
       <Stack.Screen name="Register" component={RegisterScreen} options={{ title: "Crear cuenta" }} />
+      <Stack.Screen name="UpgradeAccount" component={UpgradeAccountScreen} options={{ title: "Guardar cuenta" }} />
 
       {/* A · discover y requests */}
       <Stack.Screen name="ApplicationSent" component={ApplicationSentScreen} options={{ title: "Solicitud enviada" }} />
@@ -168,7 +170,7 @@ export default function RootNavigator() {
 
       {/* D · tasks */}
       <Stack.Screen name="ProjectWorkspace" component={ProjectWorkspaceScreen} options={{ title: "" }} />
-      <Stack.Screen name="TaskDetail" component={TaskDetailScreen} options={{ title: "Tarea" }} />
+      <Stack.Screen name="TaskDetail" component={TaskDetailScreen} options={{ title: "Progreso de tarea" }} />
     </Stack.Navigator>
   );
 }

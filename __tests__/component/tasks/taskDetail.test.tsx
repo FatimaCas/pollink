@@ -153,6 +153,23 @@ test("si la tarea ya no existe lo dice", async () => {
   expect(await screen.findByText("La tarea ya no existe.")).toBeTruthy();
 });
 
+// Los comentarios viven en su propia pestaña, como en el progreso de tarea de Imker.
+async function openComments() {
+  fireEvent.press(await screen.findByTestId("taskDetail.tabs.comments"));
+}
+
+test("el checklist muestra su avance y cambiar de pestaña no pierde el borrador", async () => {
+  setup({ getTasks: async () => [task()], getComments: async () => [] });
+  expect(await screen.findByTestId("taskDetail.progress")).toHaveTextContent("1 de 2");
+  fireEvent.press(screen.getByTestId("taskDetail.item.1"));
+  expect(screen.getByTestId("taskDetail.progress")).toHaveTextContent("2 de 2");
+  await openComments();
+  expect(screen.queryByTestId("taskDetail.description")).toBeNull();
+  fireEvent.press(screen.getByTestId("taskDetail.tabs.description"));
+  expect(screen.getByTestId("taskDetail.progress")).toHaveTextContent("2 de 2");
+  expect(screen.getByTestId("taskDetail.save").props.accessibilityState?.disabled).toBe(false);
+});
+
 test("muestra los comentarios y envía uno nuevo", async () => {
   const addComment = jest.fn(async ({ body }: { body: string }) => ({
     id: "c2",
@@ -165,6 +182,7 @@ test("muestra los comentarios y envía uno nuevo", async () => {
     getComments: async () => [{ id: "c1", userId: "u2", body: "Va bien", createdAt: new Date() }],
     addComment,
   });
+  await openComments();
   expect(await screen.findByText("Va bien")).toBeTruthy();
   expect(screen.getByText("Otra persona")).toBeTruthy();
   expect(screen.getByTestId("taskComments.send").props.accessibilityState?.disabled).toBe(true);
@@ -185,6 +203,7 @@ test("sin comentarios, y si falla enviar conserva el texto", async () => {
       throw new Error("Sin conexión");
     },
   });
+  await openComments();
   expect(await screen.findByTestId("taskComments.empty")).toHaveTextContent(/Aún no hay comentarios/);
   fireEvent.changeText(screen.getByTestId("taskComments.input"), "Hola");
   fireEvent.press(screen.getByTestId("taskComments.send"));
@@ -201,6 +220,7 @@ test("si no cargan los comentarios lo dice y reintentar los trae", async () => {
       return [{ id: "c1", userId: "u1", body: "Ya cargó", createdAt: null }];
     },
   });
+  await openComments();
   expect(await screen.findByTestId("taskComments.empty")).toHaveTextContent(/Sin conexión/);
   fail = false;
   fireEvent.press(screen.getByTestId("taskComments.retry"));
