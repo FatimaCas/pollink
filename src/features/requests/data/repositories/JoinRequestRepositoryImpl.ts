@@ -37,6 +37,12 @@ export class JoinRequestRepositoryImpl implements JoinRequestRepository {
     return requests.sort((a, b) => Number(isPending(b)) - Number(isPending(a)) || time(b) - time(a));
   }
 
+  async requestsOf(userId: string) {
+    if (!userId) return [];
+    const time = (r: JoinRequest) => r.createdAt?.getTime() ?? 0;
+    return (await this.read({ user_id: userId })).sort((a, b) => time(b) - time(a));
+  }
+
   async pendingCount(projectId: string) {
     return (await this.read({ project_id: projectId })).filter(isPending).length;
   }

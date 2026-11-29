@@ -3,21 +3,32 @@ import { useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
-import { Button, Checkbox, Divider, IconButton, Text, TextInput, useTheme } from "react-native-paper";
+import { Button, Checkbox, Divider, IconButton, ProgressBar, Text, TextInput, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DayPickerModal } from "@/src/core/components/DayPickerModal";
 import { EmptyState } from "@/src/core/components/EmptyState";
+import { SegmentedTabs } from "@/src/core/components/SegmentedTabs";
 import { systemClock } from "@/src/core/utils/clock";
 import type { RootStackParamList } from "@/src/navigation/types";
-import { spacing } from "@/src/theme/tokens";
+import { radius, spacing } from "@/src/theme/tokens";
+import { checklistProgress } from "../../domain/entities/ProjectTask";
 import { TaskDeadline } from "../../domain/entities/TaskDeadline";
 import { TaskComments } from "../components/TaskComments";
 import { useTaskDetailViewModel } from "../viewmodels/useTaskDetailViewModel";
 
-// El progreso de una tarea (como en Imker): título, fecha límite con señal de
-// vencida, descripción y checklist (editables por quien la reservó) y «Guardar».
-// Completar el checklist la termina. Abajo, los comentarios.
+type Tab = "description" | "comments";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "description", label: "Descripción" },
+  { value: "comments", label: "Comentarios" },
+];
+
+// El progreso de una tarea (la `task_progress_page` de Imker): título y fecha
+// límite con señal de vencida arriba, y dos pestañas. «Descripción»: la
+// descripción y el checklist con su avance (editables por quien la reservó) y
+// «Guardar»; completar el checklist la termina. «Comentarios»: los del equipo.
+// Cambiar de pestaña no pierde lo que se está editando.
 export default function TaskDetailScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -25,6 +36,7 @@ export default function TaskDetailScreen() {
   const vm = useTaskDetailViewModel(params.projectId, params.taskId);
   const [newItem, setNewItem] = useState("");
   const [picking, setPicking] = useState(false);
+  const [tab, setTab] = useState<Tab>("description");
   const scroll = useRef<ScrollView>(null);
   // Si la caja de comentarios tiene el foco. Al cerrar el teclado con «atrás» el
   // foco se queda y tocarla otra vez no dispara `onFocus`: por eso se escucha el
@@ -52,6 +64,9 @@ export default function TaskDetailScreen() {
   const muted = { color: theme.colors.onSurfaceVariant };
   const deadlineColor = vm.overdue ? theme.colors.error : theme.colors.onSurface;
   const day = task.deadline ? TaskDeadline.formatDay(task.deadline) : "";
+  // El avance del borrador (lo que se ve marcado), no el de lo ya guardado.
+  const draft = { ...task, subtasks: vm.subtasks };
+  const doneCount = vm.subtasks.filter((s) => s.done).length;
 
   const addItem = () => {
     vm.addSubtask(newItem);
@@ -109,83 +124,106 @@ export default function TaskDetailScreen() {
           </View>
         ) : null}
 
-        {vm.readOnlyReason ? (
-          <Text variant="bodySmall" style={muted}>
-            {vm.readOnlyReason}
-          </Text>
-        ) : null}
+        <SegmentedTabs options={TABS} selected={tab} onSelect={setTab} testID="taskDetail.tabs" />
 
-        <Text variant="titleSmall" style={styles.bold}>
-          Descripción
-        </Text>
-        <TextInput
-          mode="outlined"
-          value={vm.description}
-          onChangeText={vm.setDescription}
-          multiline
-          numberOfLines={3}
-          editable={vm.canWork}
-          testID="taskDetail.description"
-        />
-
-        <Text variant="titleSmall" style={styles.bold}>
-          Checklist de progreso
-        </Text>
-        {vm.subtasks.map((item, index) => (
-          <View key={`${index}-${item.title}`} style={styles.itemRow}>
-            <Checkbox
-              status={item.done ? "checked" : "unchecked"}
-              color={theme.colors.secondary}
-              disabled={!vm.canWork}
-              onPress={() => vm.toggleSubtask(index)}
-              testID={`taskDetail.item.${index}`}
-            />
-            <Text variant="bodyLarge" style={styles.itemTitle}>
-              {item.title}
-            </Text>
-            {vm.canWork ? (
-              <IconButton icon="close" size={18} onPress={() => vm.removeSubtask(index)} accessibilityLabel="Quitar" />
+        {tab === "comments" ? (
+          <TaskComments
+            task={task}
+            onInputFocus={() => {
+              commenting.current = true;
+            }}
+            onInputBlur={() => {
+              commenting.current = false;
+            }}
+          />
+        ) : (
+          <>
+            {vm.readOnlyReason ? (
+              <Text variant="bodySmall" style={muted}>
+                {vm.readOnlyReason}
+              </Text>
             ) : null}
-          </View>
-        ))}
-        {vm.canWork ? (
-          <View style={styles.itemRow}>
+
+            <Text variant="titleSmall" style={styles.bold}>
+              Descripción
+            </Text>
             <TextInput
               mode="outlined"
-              dense
-              placeholder="Escribe una subtarea"
-              value={newItem}
-              onChangeText={setNewItem}
-              onSubmitEditing={addItem}
-              style={styles.itemTitle}
-              testID="taskDetail.newItem"
+              value={vm.description}
+              onChangeText={vm.setDescription}
+              multiline
+              numberOfLines={3}
+              editable={vm.canWork}
+              testID="taskDetail.description"
             />
-            <IconButton icon="plus" onPress={addItem} accessibilityLabel="Agregar subtarea" testID="taskDetail.addItem" />
-          </View>
-        ) : null}
 
-        {vm.canWork ? (
-          <Button
-            mode="contained"
-            onPress={vm.save}
-            loading={vm.saving}
-            disabled={!vm.dirty || vm.saving}
-            testID="taskDetail.save"
-          >
-            Guardar
-          </Button>
-        ) : null}
+            <Text variant="titleSmall" style={styles.bold}>
+              Checklist de progreso
+            </Text>
+            {vm.subtasks.length > 0 ? (
+              <View style={styles.progressRow}>
+                <View style={styles.progressTrack}>
+                  <ProgressBar
+                    progress={checklistProgress(draft)}
+                    color={theme.colors.primary}
+                    style={[styles.progress, { backgroundColor: theme.colors.surfaceVariant }]}
+                  />
+                </View>
+                <Text variant="labelMedium" testID="taskDetail.progress">
+                  {doneCount} de {vm.subtasks.length}
+                </Text>
+              </View>
+            ) : (
+              <Text variant="bodySmall" style={muted}>
+                Aún no hay subtareas.
+              </Text>
+            )}
+            {vm.subtasks.map((item, index) => (
+              <View key={`${index}-${item.title}`} style={styles.itemRow}>
+                <Checkbox
+                  status={item.done ? "checked" : "unchecked"}
+                  color={theme.colors.secondary}
+                  disabled={!vm.canWork}
+                  onPress={() => vm.toggleSubtask(index)}
+                  testID={`taskDetail.item.${index}`}
+                />
+                <Text variant="bodyLarge" style={styles.itemTitle}>
+                  {item.title}
+                </Text>
+                {vm.canWork ? (
+                  <IconButton icon="close" size={18} onPress={() => vm.removeSubtask(index)} accessibilityLabel="Quitar" />
+                ) : null}
+              </View>
+            ))}
+            {vm.canWork ? (
+              <View style={styles.itemRow}>
+                <TextInput
+                  mode="outlined"
+                  dense
+                  placeholder="Escribe una subtarea"
+                  value={newItem}
+                  onChangeText={setNewItem}
+                  onSubmitEditing={addItem}
+                  style={styles.itemTitle}
+                  testID="taskDetail.newItem"
+                />
+                <IconButton icon="plus" onPress={addItem} accessibilityLabel="Agregar subtarea" testID="taskDetail.addItem" />
+              </View>
+            ) : null}
 
-        <Divider />
-        <TaskComments
-          task={task}
-          onInputFocus={() => {
-            commenting.current = true;
-          }}
-          onInputBlur={() => {
-            commenting.current = false;
-          }}
-        />
+            {vm.canWork ? (
+              <Button
+                mode="contained"
+                onPress={vm.save}
+                loading={vm.saving}
+                disabled={!vm.dirty || vm.saving}
+                testID="taskDetail.save"
+              >
+                Guardar
+              </Button>
+            ) : null}
+          </>
+        )}
 
         <DayPickerModal
           visible={picking}
@@ -211,4 +249,8 @@ const styles = StyleSheet.create({
   deadlineText: { flex: 1 },
   itemRow: { flexDirection: "row", alignItems: "center" },
   itemTitle: { flex: 1 },
+  progressRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  // En la web la barra de Paper no respeta `flex: 1`: la envuelve un View que sí.
+  progressTrack: { flex: 1 },
+  progress: { height: 10, borderRadius: radius.sm },
 });
