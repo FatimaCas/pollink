@@ -1,27 +1,35 @@
-import { useNavigation, useRoute } from "@react-navigation/native";
-import type { RouteProp } from "@react-navigation/native";
-import React from "react";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import React, { useCallback, useRef } from "react";
 import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from "react-native";
 import { Button, IconButton, Text, useTheme } from "react-native-paper";
 
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { PersonRow } from "@/src/core/components/PersonRow";
+import { useFollowToggle } from "@/src/features/follows/presentation/hooks/useFollowToggle";
 import { Formatters } from "@/src/core/utils/formatters";
-import type { RootStackParamList } from "@/src/navigation/types";
 import { spacing } from "@/src/theme/tokens";
 import { MEMBER_ROLE_LABELS } from "../../domain/entities/MemberStay";
 import { useProjectMembersViewModel } from "../viewmodels/useProjectMembersViewModel";
 
 // La pestaña «Miembros» de un proyecto: quién está hoy, con su papel y desde
-// cuándo; tocar a alguien abre su perfil (B7). «Seguir» del Figma se muestra
-// desactivado con un aviso (no hay relación seguir en el esquema) y la carrera
-// queda fuera: depende del directorio de B. La barra Miembros · Tareas · Asignaciones es de la pantalla del
-// proyecto (C4).
-export default function ProjectMembersScreen() {
+// cuándo; tocar a alguien abre su perfil (B7). «Seguir» / «Siguiendo» usa la
+// feature `follows`; un invitado lo ve y, al tocarlo, se le pide iniciar sesión. La barra Miembros · Tareas · Asignaciones es de
+// `ProjectWorkspace`, que monta este cuerpo.
+export function ProjectMembersTab({ projectId }: { projectId: string }) {
   const theme = useTheme();
   const navigation = useNavigation();
-  const { params } = useRoute<RouteProp<RootStackParamList, "ProjectMembers">>();
-  const vm = useProjectMembersViewModel(params.projectId);
+  const vm = useProjectMembersViewModel(projectId);
+  // Al volver de un perfil (donde se puede quitar a alguien) la lista pudo
+  // cambiar: se relee (la primera vez ya la cargó el view model).
+  const firstFocus = useRef(true);
+  const { reload } = vm;
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) firstFocus.current = false;
+      else reload();
+    }, [reload]),
+  );
+  const follow = useFollowToggle(vm.members.map((m) => m.userId));
 
   const confirm = (title: string, message: string, confirmLabel: string, run: () => Promise<string | null>, after?: () => void) =>
     Alert.alert(title, message, [
@@ -63,9 +71,11 @@ export default function ProjectMembersScreen() {
             <Text variant="titleMedium" testID="members.count">
               {vm.members.length === 1 ? "1 miembro" : `${vm.members.length} miembros`}
             </Text>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} testID="members.followSoon">
-              Seguir a otros miembros llegará pronto.
-            </Text>
+            {follow.error ? (
+              <Text variant="bodySmall" style={{ color: theme.colors.error }} testID="members.followError">
+                {follow.error}
+              </Text>
+            ) : null}
           </View>
         }
         ListFooterComponent={
@@ -101,12 +111,18 @@ export default function ProjectMembersScreen() {
               testID={`members.row.${item.userId}`}
               name={vm.nameOf(item)}
               subtitleLines={2}
-              subtitle={[MEMBER_ROLE_LABELS[item.role], since].filter(Boolean).join(" · ")}
+              subtitle={[vm.careerOf(item), MEMBER_ROLE_LABELS[item.role], since].filter(Boolean).join(" · ")}
               action={
                 item.userId === vm.userId ? undefined : (
                   <View style={styles.actions}>
-                    <Button mode="contained-tonal" compact disabled labelStyle={styles.followLabel} testID={`members.follow.${item.userId}`}>
-                      Seguir
+                    <Button
+                      mode={follow.isFollowing(item.userId) ? "outlined" : "contained-tonal"}
+                      compact
+                      labelStyle={styles.followLabel}
+                      testID={`members.follow.${item.userId}`}
+                      onPress={() => follow.toggle(item.userId)}
+                    >
+                      {follow.isFollowing(item.userId) ? "Siguiendo" : "Seguir"}
                     </Button>
                     {vm.canRemove(item) ? (
                       <IconButton
@@ -129,7 +145,7 @@ export default function ProjectMembersScreen() {
                 )
               }
               onPress={() =>
-                navigation.navigate("PersonProfile", { userId: item.userId, projectId: params.projectId })
+                navigation.navigate("PersonProfile", { userId: item.userId, projectId })
               }
             />
           );

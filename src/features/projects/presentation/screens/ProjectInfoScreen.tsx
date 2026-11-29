@@ -86,11 +86,13 @@ export default function ProjectInfoScreen() {
           <ProjectStatusLabel status={project.status} testID={ProjectInfoScreen.statusKey} />
         </View>
         <View style={styles.progressRow}>
-          <ProgressBar
-            progress={project.progress / 100}
-            color={theme.colors.primary}
-            style={[styles.progress, { backgroundColor: theme.colors.surface }]}
-          />
+          <View style={styles.progressTrack}>
+            <ProgressBar
+              progress={project.progress / 100}
+              color={theme.colors.primary}
+              style={[styles.progress, { backgroundColor: theme.colors.surface }]}
+            />
+          </View>
           <Text variant="titleLarge" style={styles.bold} testID={ProjectInfoScreen.percentKey}>
             {Math.round(project.progress)}%
           </Text>
@@ -108,7 +110,7 @@ export default function ProjectInfoScreen() {
           description={`${project.memberCount} ${project.memberCount === 1 ? "integrante" : "integrantes"}`}
           left={(props) => <List.Icon {...props} icon="account-group-outline" />}
           right={(props) => <List.Icon {...props} icon="chevron-right" />}
-          onPress={() => navigation.navigate("ProjectMembers", { projectId })}
+          onPress={() => navigation.navigate("ProjectWorkspace", { projectId, tab: "members" })}
           testID={ProjectInfoScreen.membersKey}
         />
         <List.Item
@@ -116,8 +118,16 @@ export default function ProjectInfoScreen() {
           description="Tablero de pendientes, en progreso y terminadas"
           left={(props) => <List.Icon {...props} icon="checkbox-marked-circle-outline" />}
           right={(props) => <List.Icon {...props} icon="chevron-right" />}
-          onPress={() => navigation.navigate("TaskBoard", { projectId })}
+          onPress={() => navigation.navigate("ProjectWorkspace", { projectId, tab: "tasks" })}
           testID={ProjectInfoScreen.tasksKey}
+        />
+        <List.Item
+          title="Asignaciones"
+          description="Quién tiene qué tarea"
+          left={(props) => <List.Icon {...props} icon="clipboard-account-outline" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+          onPress={() => navigation.navigate("ProjectWorkspace", { projectId, tab: "assignments" })}
+          testID={ProjectInfoScreen.assignmentsKey}
         />
         {vm.isOwner ? (
           <List.Item
@@ -263,6 +273,7 @@ ProjectInfoScreen.statusKey = "projectInfo.status";
 ProjectInfoScreen.tasksSummaryKey = "projectInfo.tasksSummary";
 ProjectInfoScreen.membersKey = "projectInfo.members";
 ProjectInfoScreen.tasksKey = "projectInfo.tasks";
+ProjectInfoScreen.assignmentsKey = "projectInfo.assignments";
 ProjectInfoScreen.requestsKey = "projectInfo.requests";
 ProjectInfoScreen.requestsBadgeKey = "projectInfo.requestsBadge";
 ProjectInfoScreen.readOnlyKey = "projectInfo.readOnly";
@@ -282,7 +293,9 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.md * 2, padding: spacing.lg, gap: spacing.sm },
   cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   progressRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  progress: { flex: 1, height: 14, borderRadius: radius.sm },
+  // En la web la barra de Paper no respeta `flex: 1`: la envuelve un View que sí.
+  progressTrack: { flex: 1 },
+  progress: { height: 14, borderRadius: radius.sm },
   links: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, overflow: "hidden" },
   badgeRow: { flexDirection: "row", alignItems: "center" },
   field: { gap: spacing.sm },

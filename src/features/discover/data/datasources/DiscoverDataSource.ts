@@ -5,6 +5,8 @@ import { Row } from "@/src/core/roble/guard";
 export interface DiscoverDataSource {
   // `proyectos_filtrados`: listas de claves normalizadas; vacía es «todas».
   queryFeed(params: { careers: string[]; skills: string[]; onlyOpen: boolean; limit: number; offset: number }): Promise<Row[]>;
+  // `buscar_proyectos`: texto y carrera normalizados, o '' para «sin condición».
+  querySearch(params: { text: string; career: string; limit: number; offset: number }): Promise<Row[]>;
   // `opciones_filtros_proyectos`.
   queryFilterOptions(params: { careers: string[]; onlyOpen: boolean }): Promise<Row[]>;
   readProject(projectId: string): Promise<Row | null>;

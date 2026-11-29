@@ -1,35 +1,20 @@
 import { useNavigation } from "@react-navigation/native";
-import React, { useState } from "react";
+import React from "react";
 import { ScrollView, StyleSheet } from "react-native";
-import { Avatar, Button, Card, Dialog, Portal, Text } from "react-native-paper";
+import { Avatar, Button, Card, Text } from "react-native-paper";
 
 import { initialsOf } from "@/src/core/utils/formatters";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { useSession } from "../context/SessionContext";
-import { SaveAccountForm, SaveAccountSheet } from "./SaveAccountSheet";
 
 // La cuenta de quien está dentro: entrar, guardar la cuenta de invitado y
 // cerrar sesión. La pestaña Perfil (feature `profile`) la muestra mientras se
-// construye; después se puede mover a Ajustes, como en Imker.
+// construye; después se puede mover a Ajustes, como en Imker. Guardar la
+// cuenta se hace en su propia pantalla (`UpgradeAccount`).
 export function AccountPanel() {
   const navigation = useNavigation();
   const session = useSession();
-  const [saving, setSaving] = useState(false);
-  const [emailTaken, setEmailTaken] = useState(false);
   const user = session.user;
-
-  // Si el correo ya tiene cuenta, Roble no fusiona nada: lo único honesto es
-  // decirlo y ofrecer entrar, avisando de que lo del invitado se queda atrás.
-  const saveAccount = async (form: SaveAccountForm) => {
-    if (await session.upgrade(form)) {
-      setSaving(false);
-      return;
-    }
-    if (session.lastFailureCode() === "ANON_UPGRADE_EMAIL_TAKEN") {
-      setSaving(false);
-      setEmailTaken(true);
-    }
-  };
 
   if (!user) {
     return (
@@ -67,11 +52,9 @@ export function AccountPanel() {
             <Button
               mode="contained"
               icon="content-save-outline"
-              onPress={() => {
-                session.clearError();
-                setSaving(true);
-              }}
+              onPress={() => navigation.navigate("UpgradeAccount")}
               contentStyle={styles.cta}
+              testID={AccountPanel.saveAccountKey}
             >
               Guardar mi cuenta
             </Button>
@@ -85,37 +68,11 @@ export function AccountPanel() {
           Cerrar sesión
         </Button>
       ) : null}
-
-      <SaveAccountSheet
-        visible={saving}
-        initialName={session.guestName}
-        busy={session.busy}
-        error={session.error}
-        onSubmit={saveAccount}
-        onDismiss={() => setSaving(false)}
-      />
-      <Portal>
-        <Dialog visible={emailTaken} onDismiss={() => setEmailTaken(false)}>
-          <Dialog.Title>Ese correo ya tiene cuenta</Dialog.Title>
-          <Dialog.Content>
-            <Text>Puedes entrar con ella, pero lo que guardaste como invitado se queda en esta sesión: no se pasa a la otra cuenta.</Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setEmailTaken(false)}>Usar otro correo</Button>
-            <Button
-              onPress={() => {
-                setEmailTaken(false);
-                navigation.navigate("Login");
-              }}
-            >
-              Entrar con esa cuenta
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
     </ScrollView>
   );
 }
+
+AccountPanel.saveAccountKey = "accountPanel.saveAccount";
 
 const styles = StyleSheet.create({
   container: { padding: 20, gap: 12 },

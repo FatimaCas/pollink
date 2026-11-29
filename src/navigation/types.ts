@@ -8,17 +8,23 @@ import { NavigatorScreenParams } from "@react-navigation/native";
 // Pestañas de la barra inferior.
 export type TabParamList = {
   Discover: undefined; // A · discover
+  Explore: undefined; // A · discover (búsqueda)
+  Create: undefined; // el «+»: no es pantalla, abre CreateProject
   Projects: undefined; // C · projects
   Profile: undefined; // B · profile
 };
 
 // Pantallas del stack raíz.
+export type ProjectWorkspaceTab = "members" | "tasks" | "assignments";
+
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList>;
 
   // A · auth
   Login: undefined;
   Register: undefined;
+  // Guardar la cuenta de invitado (correo y contraseña).
+  UpgradeAccount: undefined;
 
   // A · discover y requests
   ApplicationSent: { projectId: string };
@@ -43,8 +49,7 @@ export type RootStackParamList = {
   Invitations: undefined;
 
   // D · members y tasks
-  ProjectMembers: { projectId: string };
-  TaskBoard: { projectId: string };
+  ProjectWorkspace: { projectId: string; tab: ProjectWorkspaceTab };
   TaskDetail: { projectId: string; taskId: string };
 };
 

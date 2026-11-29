@@ -22,6 +22,11 @@ export class DiscoverRemoteDataSource implements DiscoverDataSource {
     return result.rows;
   }
 
+  async querySearch({ text, career, limit, offset }: Parameters<DiscoverDataSource["querySearch"]>[0]) {
+    const result = await this.client.db.executeQueryByName(QUERIES.searchProjects, [text, career, limit, offset]);
+    return result.rows;
+  }
+
   async queryFilterOptions({ careers, onlyOpen }: Parameters<DiscoverDataSource["queryFilterOptions"]>[0]) {
     const result = await this.client.db.executeQueryByName(QUERIES.filterOptions, [asParam(careers), onlyOpen ? "true" : "false"]);
     return result.rows;

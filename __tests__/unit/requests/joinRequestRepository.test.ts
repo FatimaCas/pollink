@@ -62,6 +62,17 @@ describe("lectura", () => {
     expect(await repo.pendingCount("p1")).toBe(2);
   });
 
+  test("requestsOf trae solo las de esa persona, la más reciente primero", async () => {
+    const { repo, data, tick } = setup();
+    data.table(TABLES.project).push({ _id: "p2", _owner: "u_owner", status: "open" });
+    await repo.apply({ projectId: "p1", userId: "u_a" });
+    tick(new Date("2026-11-10T11:00:00Z"));
+    await repo.apply({ projectId: "p2", userId: "u_a" });
+    await repo.apply({ projectId: "p1", userId: "u_b" });
+    expect((await repo.requestsOf("u_a")).map((r) => r.projectId)).toEqual(["p2", "p1"]);
+    expect(await repo.requestsOf("")).toEqual([]);
+  });
+
   test("requestById devuelve null si no existe", async () => {
     const { repo } = setup();
     expect(await repo.requestById("nada")).toBeNull();
