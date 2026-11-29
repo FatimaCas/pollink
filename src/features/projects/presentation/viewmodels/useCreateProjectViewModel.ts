@@ -5,6 +5,8 @@ import { TOKENS } from "@/src/core/di/tokens";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
 import { messageOf } from "@/src/core/utils/formatters";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
+import { FileRepository, ImageToUpload } from "@/src/features/files/domain/repositories/FileRepository";
+import { pickImage } from "@/src/features/files/presentation/pickImage";
 import { cleanEmails, looksLikeEmail } from "@/src/features/invitations/domain/entities/ProjectInvitation";
 import { InvitationRepository } from "@/src/features/invitations/domain/repositories/InvitationRepository";
 import { MembersRepository } from "@/src/features/members/domain/repositories/MembersRepository";
@@ -28,12 +30,14 @@ export function useCreateProjectViewModel() {
   const projects = useInject<ProjectRepository>(TOKENS.ProjectRepo);
   const invitations = useInject<InvitationRepository>(TOKENS.InvitationRepo);
   const members = useInject<MembersRepository>(TOKENS.MembersRepo);
+  const files = useInject<FileRepository>(TOKENS.FileRepo);
   const { currentUser, ensureLoggedIn } = useSession();
   const show = useSnackbar();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [lists, setLists] = useState<Record<ListField, string[]>>({ jobs: [], skills: [], emails: [] });
+  const [photo, setPhoto] = useState<ImageToUpload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -55,6 +59,15 @@ export function useCreateProjectViewModel() {
 
   const remove = (field: ListField, index: number) =>
     setLists((l) => ({ ...l, [field]: l[field].filter((_, i) => i !== index) }));
+
+  const choosePhoto = async () => {
+    try {
+      const picked = await pickImage("projects");
+      if (picked) setPhoto(picked);
+    } catch (e) {
+      show(`No se pudo abrir la galería. ${messageOf(e)}`, { error: true });
+    }
+  };
 
   // Crea el proyecto. Devuelve el proyecto creado o null (el porqué queda en
   // `error`). Sin cuenta, manda al login.
@@ -86,8 +99,17 @@ export function useCreateProjectViewModel() {
         return null;
       }
 
-      // 2. El proyecto, sus invitaciones y su creador.
-      const project = await projects.createProject({ draft, ownerId: me.userId });
+      // 2. La foto (si hay) y luego el proyecto, sus invitaciones y su creador.
+      // Si algo falla después de subirla, se borra: no queda un archivo huérfano.
+      const imageRef = photo ? await files.uploadImage(photo) : undefined;
+      const undoPhoto = () => (imageRef ? files.remove(imageRef).catch(() => undefined) : Promise.resolve());
+      let project: Project;
+      try {
+        project = await projects.createProject({ draft: { ...draft, imageRef }, ownerId: me.userId });
+      } catch (e) {
+        await undoPhoto();
+        throw e;
+      }
       try {
         await invitations.invite({ projectId: project.id, invitees: found });
         await members.addMember({ projectId: project.id, userId: me.userId, role: "owner" });
@@ -96,6 +118,7 @@ export function useCreateProjectViewModel() {
         // proyecto sin miembros; no se tapa el error original.
         await invitations.deleteForProject(project.id).catch(() => undefined);
         await projects.deleteProject(project.id).catch(() => undefined);
+        await undoPhoto();
         throw e;
       }
 
@@ -119,6 +142,9 @@ export function useCreateProjectViewModel() {
     jobs: lists.jobs,
     skills: lists.skills,
     emails: lists.emails,
+    photo,
+    choosePhoto,
+    removePhoto: () => setPhoto(null),
     error,
     submitting,
     setTitle,

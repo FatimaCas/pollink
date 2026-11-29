@@ -3,6 +3,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { IconButton, Text, TouchableRipple, useTheme } from "react-native-paper";
 
+import { RemoteImage } from "@/src/features/files/presentation/components/RemoteImage";
 import { radius, spacing } from "@/src/theme/tokens";
 import { Project } from "../../domain/entities/Project";
 import { ProjectStatusLabel } from "./ProjectStatusLabel";
@@ -16,6 +17,7 @@ import { ProjectStatusLabel } from "./ProjectStatusLabel";
 // Guardados, que puede no traer los miembros (entonces no se muestran).
 export type MyProjectCardProject = Pick<Project, "id" | "title" | "description" | "status"> & {
   memberCount: number | null;
+  imageUrl?: string | null;
 };
 
 export function MyProjectCard({
@@ -47,6 +49,11 @@ export function MyProjectCard({
       testID={testID}
     >
       <View style={styles.content}>
+        {project.imageUrl ? (
+          <View style={styles.photo}>
+            <RemoteImage fileRef={project.imageUrl} style={StyleSheet.absoluteFill} testID={`${testID}.photo`} />
+          </View>
+        ) : null}
         <View style={styles.titleRow}>
           <Text variant="labelLarge" numberOfLines={1} style={styles.title}>
             {project.title}
@@ -101,6 +108,7 @@ export function MyProjectCard({
 const styles = StyleSheet.create({
   card: { borderRadius: radius.md, marginHorizontal: spacing.gutter, marginBottom: spacing.md, overflow: "hidden" },
   content: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.xs },
+  photo: { aspectRatio: 16 / 7, borderRadius: radius.sm, overflow: "hidden", marginBottom: spacing.xs },
   titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   title: { flex: 1 },
   // El botón no agranda la fila: se come su margen y parte del relleno.

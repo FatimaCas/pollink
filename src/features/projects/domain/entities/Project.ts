@@ -12,6 +12,9 @@ export interface Project {
   jobs: string[];
   // Habilidades que busca (`skills`, jsonb). Sin vacíos ni repetidos.
   skills: string[];
+  // `fileId` de la foto en el bucket (o un enlace directo en filas viejas);
+  // `null` si no tiene. Se muestra con `RemoteImage`.
+  imageUrl: string | null;
   status: ProjectStatus;
   // Miembros activos, el creador incluido (una persona cuenta una vez). Toda
   // lectura de `ProjectRepository` lo trae lleno.
@@ -41,6 +44,9 @@ export interface ProjectDraft {
   description: string;
   jobs: string[];
   skills: string[];
+  // La foto, ya subida al bucket (`fileId`). `undefined` = no cambia;
+  // `null` = quitarla. No se mezcla con lo que `validDraft` escribe.
+  imageRef?: string | null;
 }
 
 // Limpia una lista de etiquetas (carreras o habilidades): quita espacios de

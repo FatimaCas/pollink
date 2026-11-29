@@ -3,6 +3,7 @@ import React from "react";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { Chip, IconButton, Text, TouchableRipple, useTheme } from "react-native-paper";
 
+import { RemoteImage } from "@/src/features/files/presentation/components/RemoteImage";
 import { radius, spacing } from "@/src/theme/tokens";
 import { DiscoverProject } from "../../domain/entities/DiscoverProject";
 
@@ -46,7 +47,7 @@ export function ProjectCard({
       <View style={styles.content}>
         <View style={[styles.image, { backgroundColor: theme.colors.surface }]}>
           {project.imageUrl ? (
-            <Image source={{ uri: project.imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            <RemoteImage fileRef={project.imageUrl} style={StyleSheet.absoluteFill} />
           ) : (
             // Sin imagen, la mascota sobre blanco: se distingue del fondo de la
             // tarjeta sin competir con el texto.

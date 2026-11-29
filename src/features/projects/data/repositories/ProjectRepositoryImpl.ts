@@ -48,8 +48,8 @@ export class ProjectRepositoryImpl implements ProjectRepository {
     const row = await this.guard(() =>
       this.source.createProject({
         ...clean,
-        // Las imágenes están fuera de alcance, pero la columna no admite nulos.
-        imageUrl: "",
+        // La columna no admite nulos: sin foto va vacía.
+        imageUrl: draft.imageRef ?? "",
         status: "open",
         progress: 0,
         total_tasks: 0,
@@ -65,7 +65,8 @@ export class ProjectRepositoryImpl implements ProjectRepository {
     const clean = this.validDraft(draft);
     const current = await this.mustGet(projectId);
     if (current.status === "closed") throw new ProjectsFailure("El proyecto está cerrado: ya no se puede editar.");
-    await this.guard(() => this.source.updateProject(projectId, clean));
+    const photo = draft.imageRef === undefined ? {} : { imageUrl: draft.imageRef ?? "" };
+    await this.guard(() => this.source.updateProject(projectId, { ...clean, ...photo }));
     return this.mustGet(projectId);
   }
 
@@ -146,6 +147,7 @@ function toProject(row: Row, memberCount: number): Project {
     description: String(row.description ?? ""),
     jobs: cleanLabels(decodeList(row.jobs)),
     skills: cleanLabels(decodeList(row.skills)),
+    imageUrl: textOrNull(row.imageUrl),
     status: projectStatusOf(row.status),
     memberCount,
     progress: Math.min(100, Math.max(0, toNumber(row.progress))),
