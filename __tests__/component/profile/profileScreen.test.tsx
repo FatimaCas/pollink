@@ -71,7 +71,7 @@ test("con el perfil completo no aparece «Completa tu perfil»", async () => {
 
 test("sin carrera ni habilidades pide completar el perfil y lleva a editar", async () => {
   setup({ me: emptyProfile("u2", "Laura Pérez") });
-  fireEvent.press(await screen.findByTestId(`${ProfileScreen.completeKey}.action`));
+  fireEvent.press(await screen.findByTestId(ProfileScreen.completeKey));
   expect(mockNavigate).toHaveBeenCalledWith("EditProfile");
   // El nombre sale de la sesión cuando la fila no lo trae.
   expect(screen.getByTestId(ProfileView.nameKey)).toHaveTextContent("Laura Pérez");
