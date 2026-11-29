@@ -1,18 +1,20 @@
+import { useNavigation } from "@react-navigation/native";
 import { Image } from "expo-image";
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Text, useTheme } from "react-native-paper";
+import { IconButton, Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { spacing } from "@/src/theme/tokens";
 
 // La cabecera de las pestañas (Descubrir, Explorar, Proyectos, Perfil): en una
-// fila, el nombre de la pestaña a la izquierda, la abeja de Pollink centrada y,
-// si hay, una acción a la derecha (p. ej. Ajustes en Perfil). Pone ella misma
-// el margen de la barra de estado: la pestaña no lleva la barra de navegación.
-export function TabHeader({ title, right, testID = TabHeader.key }: { title: string; right?: React.ReactNode; testID?: string }) {
+// fila, el nombre de la pestaña a la izquierda, la abeja de Pollink centrada y
+// Ajustes a la derecha (sin cuenta, Ajustes ofrece entrar). Pone ella misma el
+// margen de la barra de estado: la pestaña no lleva la barra de navegación.
+export function TabHeader({ title, testID = TabHeader.key }: { title: string; testID?: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   return (
     <View style={[styles.root, { paddingTop: insets.top, backgroundColor: theme.colors.background }]} testID={testID}>
       <View style={styles.row}>
@@ -30,13 +32,22 @@ export function TabHeader({ title, right, testID = TabHeader.key }: { title: str
         <Text variant="titleLarge" numberOfLines={1} style={styles.title} accessibilityRole="header">
           {title}
         </Text>
-        <View style={styles.right}>{right}</View>
+        <View style={styles.right}>
+          <IconButton
+            icon="cog-outline"
+            onPress={() => navigation.navigate("Settings")}
+            accessibilityLabel="Ajustes"
+            style={styles.settings}
+            testID={TabHeader.settingsKey}
+          />
+        </View>
       </View>
     </View>
   );
 }
 
 TabHeader.key = "tabHeader";
+TabHeader.settingsKey = "tabHeader.settings";
 
 const LOGO_WIDTH = 51;
 const ROW_HEIGHT = 56;
@@ -49,4 +60,6 @@ const styles = StyleSheet.create({
   // El nombre no se mete debajo del logo: ocupa hasta la mitad menos medio logo.
   title: { maxWidth: "50%", paddingRight: LOGO_WIDTH / 2 + spacing.sm },
   right: { flex: 1, flexDirection: "row", justifyContent: "flex-end", alignItems: "center" },
+  // El ícono queda alineado con el margen de la pantalla, no con su caja táctil.
+  settings: { marginRight: -spacing.sm },
 });

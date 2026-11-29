@@ -45,6 +45,9 @@ test("muestra el logo y las tarjetas, sin saludo, y abre el proyecto al tocar un
   expect(await screen.findByText("Fresitas")).toBeTruthy();
   expect(within(screen.getByTestId("tabHeader")).getByText("Descubrir")).toBeTruthy();
   expect(screen.getByTestId("tabHeader.logo")).toBeTruthy();
+  // Ajustes está en la cabecera de todas las pestañas, no solo en Perfil.
+  fireEvent.press(within(screen.getByTestId("tabHeader")).getByLabelText("Ajustes"));
+  expect(mockNavigate).toHaveBeenCalledWith("Settings");
   expect(screen.queryByText(/^Hola/)).toBeNull();
   fireEvent.press(screen.getByTestId("projectCard.a"));
   expect(mockNavigate).toHaveBeenCalledWith("ProjectDetail", { projectId: "a" });
