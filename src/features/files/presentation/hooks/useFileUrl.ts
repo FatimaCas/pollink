@@ -1,0 +1,91 @@
+import { useCallback, useEffect, useState } from "react";
+
+import { useInject } from "@/src/core/di/DIProvider";
+import { TOKENS } from "@/src/core/di/tokens";
+import { cleanRef, isDirectUrl } from "../../domain/fileRef";
+import { FileRepository } from "../../domain/repositories/FileRepository";
+
+// Los enlaces de Roble duran «unos minutos»: se reusan mientras es seguro y se
+// piden de nuevo antes. Así una lista de tarjetas no pide un enlace por cada
+// pintada.
+export const URL_TTL_MS = 3 * 60 * 1000;
+
+interface Entry {
+  url?: string;
+  expires: number;
+  pending?: Promise<string>;
+}
+
+// Un caché por repositorio: la prueba y la app no se pisan.
+const caches = new WeakMap<FileRepository, Map<string, Entry>>();
+
+function cacheOf(repo: FileRepository) {
+  let cache = caches.get(repo);
+  if (!cache) caches.set(repo, (cache = new Map()));
+  return cache;
+}
+
+// El enlace de descarga de `ref` (un `fileId`), pedido una sola vez aunque lo
+// pidan varios a la vez. `force` ignora el caché (el enlace venció).
+export function resolveFileUrl(repo: FileRepository, ref: string, now: () => number = Date.now, force = false): Promise<string> {
+  if (isDirectUrl(ref)) return Promise.resolve(ref);
+  const cache = cacheOf(repo);
+  const hit = cache.get(ref);
+  if (!force && hit) {
+    if (hit.pending) return hit.pending;
+    if (hit.url && hit.expires > now()) return Promise.resolve(hit.url);
+  }
+  const pending = repo.getDownloadUrl(ref).then(
+    (url) => {
+      cache.set(ref, { url, expires: now() + URL_TTL_MS });
+      return url;
+    },
+    (e) => {
+      cache.delete(ref);
+      throw e;
+    },
+  );
+  cache.set(ref, { expires: 0, pending });
+  return pending;
+}
+
+// El enlace para mostrar el archivo guardado en `ref` (la columna `imageUrl`,
+// por ejemplo). `null` mientras carga, si no hay archivo o si no se pudo pedir.
+// `refresh` pide uno nuevo: llamarlo cuando la imagen no carga por vencida.
+export function useFileUrl(ref: string | null | undefined): {
+  url: string | null;
+  loading: boolean;
+  failed: boolean;
+  refresh: () => void;
+} {
+  const repo = useInject<FileRepository>(TOKENS.FileRepo);
+  const clean = cleanRef(ref);
+  const [state, setState] = useState<{ ref: string | null; url: string | null; failed: boolean }>({
+    ref: null,
+    url: null,
+    failed: false,
+  });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!clean) return;
+    let cancelled = false;
+    resolveFileUrl(repo, clean, Date.now, attempt > 0)
+      .then((url) => !cancelled && setState({ ref: clean, url, failed: false }))
+      .catch(() => !cancelled && setState({ ref: clean, url: null, failed: true }));
+    return () => {
+      cancelled = true;
+    };
+  }, [repo, clean, attempt]);
+
+  const refresh = useCallback(() => setAttempt((n) => n + 1), []);
+
+  // Un enlace de otro archivo no se muestra mientras llega el nuevo.
+  const current = clean !== null && state.ref === clean;
+  return {
+    url: current ? state.url : null,
+    loading: clean !== null && !current,
+    failed: current && state.failed,
+    refresh,
+  };
+}
