@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import React from "react";
 
 import { Container } from "@/src/core/di/container";
@@ -59,7 +59,10 @@ test("«Editar perfil» abre el formulario", async () => {
 
 test("el engranaje abre Ajustes", async () => {
   setup();
-  fireEvent.press(await screen.findByTestId(ProfileScreen.settingsKey));
+  // Ajustes va en la cabecera, en la misma fila que «Perfil» y el logo.
+  const header = screen.getByTestId("tabHeader");
+  expect(within(header).getByText("Perfil")).toBeTruthy();
+  fireEvent.press(await within(header).findByTestId(ProfileScreen.settingsKey));
   expect(mockNavigate).toHaveBeenCalledWith("Settings");
 });
 

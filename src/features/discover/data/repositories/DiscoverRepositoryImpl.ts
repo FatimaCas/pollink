@@ -17,8 +17,8 @@ export class DiscoverRepositoryImpl implements DiscoverRepository {
   async feedPage({ filter, limit, offset }: Parameters<DiscoverRepository["feedPage"]>[0]): Promise<FeedPage> {
     const rows = await this.guard(() =>
       this.source.queryFeed({
-        career: filter.career ?? "",
-        skill: filter.skill ?? "",
+        careers: filter.careers,
+        skills: filter.skills,
         onlyOpen: filter.onlyOpen,
         limit,
         offset,
@@ -27,15 +27,22 @@ export class DiscoverRepositoryImpl implements DiscoverRepository {
     return toPage(rows);
   }
 
-  async searchPage({ text, career, limit, offset }: Parameters<DiscoverRepository["searchPage"]>[0]): Promise<FeedPage> {
+  async searchPage({ text, filter, limit, offset }: Parameters<DiscoverRepository["searchPage"]>[0]): Promise<FeedPage> {
     const rows = await this.guard(() =>
-      this.source.querySearch({ text: normalizeLabel(text), career: career ?? "", limit, offset }),
+      this.source.querySearch({
+        text: normalizeLabel(text),
+        careers: filter.careers,
+        skills: filter.skills,
+        onlyOpen: filter.onlyOpen,
+        limit,
+        offset,
+      }),
     );
     return toPage(rows);
   }
 
-  async filterOptions({ career, onlyOpen }: Parameters<DiscoverRepository["filterOptions"]>[0]): Promise<FilterOptions> {
-    const rows = await this.guard(() => this.source.queryFilterOptions({ career: career ?? "", onlyOpen }));
+  async filterOptions({ careers, onlyOpen }: Parameters<DiscoverRepository["filterOptions"]>[0]): Promise<FilterOptions> {
+    const rows = await this.guard(() => this.source.queryFilterOptions({ careers, onlyOpen }));
     const toOption = (r: Row): FilterOption => ({ key: String(r.key), label: String(r.label), count: toNumber(r.project_count) });
     const byKey = (a: FilterOption, b: FilterOption) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
     return {

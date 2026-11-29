@@ -63,6 +63,14 @@ test("lista los guardados y abre el proyecto al tocar", async () => {
   expect(mockNavigate).toHaveBeenCalledWith("ProjectDetail", { projectId: "a" });
 });
 
+test("usa la misma tarjeta que el resto de Proyectos: miembros, estado y marcador", async () => {
+  setup({ savedProjects: async () => [project({ id: "a", title: "Fresitas", memberCount: 3 })] });
+  await openSaved();
+  expect(await screen.findByTestId("saved.card.a.members")).toHaveTextContent("3 Miembros");
+  expect(screen.getByTestId("saved.card.a.status")).toHaveTextContent("Abierto");
+  expect(screen.getByLabelText("Quitar de guardados")).toBeTruthy();
+});
+
 test("quitar un guardado lo saca de la lista al instante", async () => {
   const unsave = jest.fn().mockResolvedValue(undefined);
   setup({ savedProjects: async () => [project({ id: "a", title: "Fresitas" })], unsave });

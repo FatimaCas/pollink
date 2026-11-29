@@ -1,5 +1,5 @@
 import { FEED_MODES, sortForMode } from "@/src/features/discover/domain/entities/FeedMode";
-import { activeCount, matchesFilter, NO_FILTER } from "@/src/features/discover/domain/entities/ProjectFilter";
+import { activeCount, keepOffered, matchesFilter, NO_FILTER, toggleKey } from "@/src/features/discover/domain/entities/ProjectFilter";
 import { project } from "../../support/discoverFixtures";
 
 describe("matchesFilter", () => {
@@ -10,8 +10,8 @@ describe("matchesFilter", () => {
   });
 
   test("compara por clave normalizada, no por el texto", () => {
-    expect(matchesFilter(p, { ...NO_FILTER, career: "ing sistemas" })).toBe(true);
-    expect(matchesFilter(p, { ...NO_FILTER, career: "Ing. Sistemas" })).toBe(false);
+    expect(matchesFilter(p, { ...NO_FILTER, careers: ["ing sistemas"] })).toBe(true);
+    expect(matchesFilter(p, { ...NO_FILTER, careers: ["Ing. Sistemas"] })).toBe(false);
   });
 
   test("«solo abiertos» deja fuera los cerrados", () => {
@@ -21,18 +21,43 @@ describe("matchesFilter", () => {
   test("un proyecto sin carreras solo aparece con carrera = Todas", () => {
     const bare = project({ jobs: [] });
     expect(matchesFilter(bare, NO_FILTER)).toBe(true);
-    expect(matchesFilter(bare, { ...NO_FILTER, career: "x" })).toBe(false);
+    expect(matchesFilter(bare, { ...NO_FILTER, careers: ["x"] })).toBe(false);
   });
 
   test("carrera y habilidad se exigen a la vez", () => {
-    expect(matchesFilter(p, { ...NO_FILTER, career: "ing sistemas", skill: "java" })).toBe(false);
-    expect(matchesFilter(p, { ...NO_FILTER, career: "ing sistemas", skill: "python" })).toBe(true);
+    expect(matchesFilter(p, { ...NO_FILTER, careers: ["ing sistemas"], skills: ["java"] })).toBe(false);
+    expect(matchesFilter(p, { ...NO_FILTER, careers: ["ing sistemas"], skills: ["python"] })).toBe(true);
+  });
+
+  test("dentro de una lista basta con una coincidencia", () => {
+    expect(matchesFilter(p, { ...NO_FILTER, careers: ["biologia", "ing sistemas"] })).toBe(true);
+    expect(matchesFilter(p, { ...NO_FILTER, skills: ["java", "python"] })).toBe(true);
+    expect(matchesFilter(p, { ...NO_FILTER, careers: ["biologia", "diseno"] })).toBe(false);
   });
 });
 
-test("activeCount cuenta de 0 a 3", () => {
+test("activeCount cuenta cada carrera, cada habilidad y «solo abiertos»", () => {
   expect(activeCount(NO_FILTER)).toBe(0);
-  expect(activeCount({ career: "a", skill: "b", onlyOpen: true })).toBe(3);
+  expect(activeCount({ careers: ["a", "b"], skills: ["c"], onlyOpen: true })).toBe(4);
+});
+
+test("toggleKey pone o quita una clave sin repetir", () => {
+  expect(toggleKey(["a"], "b")).toEqual(["a", "b"]);
+  expect(toggleKey(["a", "b"], "a")).toEqual(["b"]);
+});
+
+describe("keepOffered", () => {
+  const opt = (key: string) => ({ key, label: key, count: 1 });
+  const offered = { careers: [opt("a"), opt("b")], skills: [opt("x")] };
+
+  test("suelta solo lo que ya no se ofrece", () => {
+    expect(keepOffered({ careers: ["a", "z"], skills: ["x", "y"], onlyOpen: true }, offered)).toEqual({ careers: ["a"], skills: ["x"], onlyOpen: true });
+  });
+
+  test("si todo sigue ofreciéndose devuelve el mismo filtro", () => {
+    const filter = { careers: ["b"], skills: ["x"], onlyOpen: false };
+    expect(keepOffered(filter, offered)).toBe(filter);
+  });
 });
 
 describe("sortForMode", () => {

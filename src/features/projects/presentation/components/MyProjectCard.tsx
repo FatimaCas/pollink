@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Text, TouchableRipple, useTheme } from "react-native-paper";
+import { IconButton, Text, TouchableRipple, useTheme } from "react-native-paper";
 
 import { radius, spacing } from "@/src/theme/tokens";
 import { Project } from "../../domain/entities/Project";
@@ -10,22 +10,34 @@ import { ProjectStatusLabel } from "./ProjectStatusLabel";
 // Un proyecto en la pestaña Proyectos, como la tarjeta del Figma: el nombre
 // arriba en pequeño, la descripción en grande y, abajo, cuántos miembros
 // tiene, su estado y —en los propios— cuántas solicitudes esperan respuesta.
-// `note` es una marca corta a la derecha del nombre (p. ej. «Pendiente»).
+// `note` es una marca corta a la derecha del nombre (p. ej. «Pendiente»). Con
+// `onToggleSaved` lleva el marcador de guardado (la sección «Guardados»).
+// Basta con lo que se pinta: sirve también para el `DiscoverProject` de
+// Guardados, que puede no traer los miembros (entonces no se muestran).
+export type MyProjectCardProject = Pick<Project, "id" | "title" | "description" | "status"> & {
+  memberCount: number | null;
+};
+
 export function MyProjectCard({
   project,
   onPress,
   requestCount,
   note,
+  saved,
+  onToggleSaved,
   testID = `myProjectCard.${project.id}`,
 }: {
-  project: Project;
+  project: MyProjectCardProject;
   onPress: () => void;
   requestCount?: number;
   note?: string;
+  saved?: boolean;
+  onToggleSaved?: () => void;
   testID?: string;
 }) {
   const theme = useTheme();
-  const members = `${project.memberCount} ${project.memberCount === 1 ? "Miembro" : "Miembros"}`;
+  const members =
+    project.memberCount == null ? null : `${project.memberCount} ${project.memberCount === 1 ? "Miembro" : "Miembros"}`;
   return (
     <TouchableRipple
       onPress={onPress}
@@ -46,17 +58,30 @@ export function MyProjectCard({
               </Text>
             </View>
           ) : null}
+          {onToggleSaved ? (
+            <IconButton
+              icon={saved ? "bookmark" : "bookmark-outline"}
+              iconColor={theme.colors.onSurface}
+              size={20}
+              style={styles.save}
+              onPress={onToggleSaved}
+              accessibilityLabel={saved ? "Quitar de guardados" : "Guardar proyecto"}
+              testID={`${testID}.save`}
+            />
+          ) : null}
         </View>
         <Text variant="titleMedium" numberOfLines={2} style={{ color: theme.colors.onSurfaceVariant }}>
           {project.description}
         </Text>
         <View style={styles.footer}>
-          <View style={styles.item}>
-            <MaterialCommunityIcons name="account-group" size={18} color={theme.colors.onSurface} />
-            <Text variant="labelMedium" testID={`${testID}.members`}>
-              {members}
-            </Text>
-          </View>
+          {members ? (
+            <View style={styles.item}>
+              <MaterialCommunityIcons name="account-group" size={18} color={theme.colors.onSurface} />
+              <Text variant="labelMedium" testID={`${testID}.members`}>
+                {members}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.spacer} />
           <ProjectStatusLabel status={project.status} testID={`${testID}.status`} />
           {requestCount !== undefined ? (
@@ -78,6 +103,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.xs },
   titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   title: { flex: 1 },
+  // El botón no agranda la fila: se come su margen y parte del relleno.
+  save: { margin: -spacing.sm, marginLeft: 0 },
   note: { borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   footer: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.sm },
   item: { flexDirection: "row", alignItems: "center", gap: 4 },

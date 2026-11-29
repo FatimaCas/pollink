@@ -3,14 +3,18 @@ import { Row } from "@/src/core/roble/guard";
 import { QUERIES, TABLES } from "@/src/core/roble/tables";
 import { DiscoverDataSource } from "./DiscoverDataSource";
 
+// Una lista de claves como un solo parámetro de texto: el SQL la separa con
+// `string_to_array($n, ',')`. Una clave normalizada nunca lleva comas.
+const asParam = (keys: string[]) => keys.join(",");
+
 // Habla con Roble. No decide nada y deja subir las excepciones.
 export class DiscoverRemoteDataSource implements DiscoverDataSource {
   constructor(private readonly client: RobleClient) {}
 
-  async queryFeed({ career, skill, onlyOpen, limit, offset }: Parameters<DiscoverDataSource["queryFeed"]>[0]) {
+  async queryFeed({ careers, skills, onlyOpen, limit, offset }: Parameters<DiscoverDataSource["queryFeed"]>[0]) {
     const result = await this.client.db.executeQueryByName(QUERIES.filteredProjects, [
-      career,
-      skill,
+      asParam(careers),
+      asParam(skills),
       onlyOpen ? "true" : "false",
       limit,
       offset,
@@ -18,13 +22,20 @@ export class DiscoverRemoteDataSource implements DiscoverDataSource {
     return result.rows;
   }
 
-  async querySearch({ text, career, limit, offset }: Parameters<DiscoverDataSource["querySearch"]>[0]) {
-    const result = await this.client.db.executeQueryByName(QUERIES.searchProjects, [text, career, limit, offset]);
+  async querySearch({ text, careers, skills, onlyOpen, limit, offset }: Parameters<DiscoverDataSource["querySearch"]>[0]) {
+    const result = await this.client.db.executeQueryByName(QUERIES.searchProjects, [
+      text,
+      asParam(careers),
+      asParam(skills),
+      onlyOpen ? "true" : "false",
+      limit,
+      offset,
+    ]);
     return result.rows;
   }
 
-  async queryFilterOptions({ career, onlyOpen }: Parameters<DiscoverDataSource["queryFilterOptions"]>[0]) {
-    const result = await this.client.db.executeQueryByName(QUERIES.filterOptions, [career, onlyOpen ? "true" : "false"]);
+  async queryFilterOptions({ careers, onlyOpen }: Parameters<DiscoverDataSource["queryFilterOptions"]>[0]) {
+    const result = await this.client.db.executeQueryByName(QUERIES.filterOptions, [asParam(careers), onlyOpen ? "true" : "false"]);
     return result.rows;
   }
 

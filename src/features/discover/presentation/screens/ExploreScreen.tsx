@@ -1,34 +1,28 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useNavigation } from "@react-navigation/native";
 import { Image } from "expo-image";
-import React from "react";
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import React, { useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EmptyState } from "@/src/core/components/EmptyState";
-import { radius, spacing } from "@/src/theme/tokens";
+import { TabHeader } from "@/src/core/components/TabHeader";
+import { spacing } from "@/src/theme/tokens";
+import { FilterButton, SEARCH_ROW_HEIGHT, SEARCH_ROW_RADIUS } from "../components/FilterButton";
+import { FilterSheet } from "../components/FilterSheet";
 import { ProjectCard } from "../components/ProjectCard";
-import { ExploreChip, useExploreViewModel } from "../viewmodels/useExploreViewModel";
+import { useExploreViewModel } from "../viewmodels/useExploreViewModel";
 
 const LOGO = require("../../../../../assets/images/pollink-logo.svg");
 
-// La pestaña Explorar (Figma `5:14`): buscador de proyectos por texto y chips
-// de una sola selección (Todos · Destacados · carreras). Sin texto y con
-// «Todos», la abeja grande en tenue.
+// La pestaña Explorar (Figma `5:14`): la barra de búsqueda por texto y, en la
+// misma fila, el botón que abre la hoja de filtros (carreras, habilidades y
+// solo abiertos). Sin texto ni filtros, la abeja grande en tenue.
 export default function ExploreScreen() {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const vm = useExploreViewModel();
-
-  const chips: { id: string; label: string; value: ExploreChip }[] = [
-    { id: "all", label: "Todos", value: { kind: "all" } },
-    { id: "featured", label: "Destacados", value: { kind: "featured" } },
-    ...vm.careers.map((c) => ({ id: `career.${c.key}`, label: c.label, value: { kind: "career", key: c.key } as ExploreChip })),
-  ];
-  const isActive = (value: ExploreChip) =>
-    value.kind === vm.chip.kind && (value.kind !== "career" || (vm.chip.kind === "career" && vm.chip.key === value.key));
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   let body: React.ReactNode = null;
   if (vm.idle) {
@@ -54,59 +48,36 @@ export default function ExploreScreen() {
       />
     );
   } else if (vm.projects.length === 0) {
-    body = <EmptyState icon="magnify-close" title="Ningún proyecto coincide" message="Prueba con otras palabras u otra categoría." />;
+    body = <EmptyState icon="magnify-close" title="Ningún proyecto coincide" message="Prueba con otras palabras o quita algún filtro." />;
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
+    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+      <TabHeader title="Explorar" />
       <View style={styles.header}>
-        <Image source={LOGO} style={styles.smallBee} contentFit="contain" tintColor={theme.colors.primary} />
-        <Text variant="headlineSmall">Explorar</Text>
         <Text variant="bodyLarge">¿Qué quieres hacer hoy?</Text>
-        <View style={[styles.search, { borderColor: theme.colors.primary }]}>
-          <MaterialCommunityIcons name="magnify" size={22} color={theme.colors.primary} />
-          <TextInput
-            value={vm.text}
-            onChangeText={vm.setText}
-            placeholder="Buscar proyectos"
-            placeholderTextColor={theme.colors.onSurfaceVariant}
-            style={[styles.input, { color: theme.colors.onSurface }]}
-            returnKeyType="search"
-            autoCorrect={false}
-            accessibilityLabel="Buscar proyectos"
-            testID={ExploreScreen.searchKey}
-          />
-          {vm.text ? (
-            <Pressable onPress={() => vm.setText("")} accessibilityLabel="Borrar búsqueda" hitSlop={8} testID={ExploreScreen.clearKey}>
-              <MaterialCommunityIcons name="close" size={20} color={theme.colors.onSurfaceVariant} />
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
-      <View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
-          {chips.map(({ id, label, value }) => {
-            const active = isActive(value);
-            return (
-              <Pressable
-                key={id}
-                onPress={() => vm.setChip(value)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                testID={`${ExploreScreen.chipKey}.${id}`}
-                style={[
-                  styles.chip,
-                  { borderColor: theme.colors.primary },
-                  active && { backgroundColor: theme.colors.primary },
-                ]}
-              >
-                <Text variant="labelLarge" style={{ color: active ? theme.colors.onPrimary : theme.colors.onSurface }}>
-                  {label}
-                </Text>
+        <View style={styles.searchRow}>
+          <View style={[styles.search, { borderColor: theme.colors.primary }]}>
+            <MaterialCommunityIcons name="magnify" size={22} color={theme.colors.primary} />
+            <TextInput
+              value={vm.text}
+              onChangeText={vm.setText}
+              placeholder="Buscar proyectos"
+              placeholderTextColor={theme.colors.onSurfaceVariant}
+              style={[styles.input, { color: theme.colors.onSurface }]}
+              returnKeyType="search"
+              autoCorrect={false}
+              accessibilityLabel="Buscar proyectos"
+              testID={ExploreScreen.searchKey}
+            />
+            {vm.text ? (
+              <Pressable onPress={() => vm.setText("")} accessibilityLabel="Borrar búsqueda" hitSlop={8} testID={ExploreScreen.clearKey}>
+                <MaterialCommunityIcons name="close" size={20} color={theme.colors.onSurfaceVariant} />
               </Pressable>
-            );
-          })}
-        </ScrollView>
+            ) : null}
+          </View>
+          <FilterButton filter={vm.filter} onPress={() => setSheetOpen(true)} />
+        </View>
       </View>
       <FlatList
         data={vm.idle || vm.loading || vm.error ? [] : vm.projects}
@@ -124,8 +95,19 @@ export default function ExploreScreen() {
             saved={vm.savedIds.has(item.id)}
             onPress={() => navigation.navigate("ProjectDetail", { projectId: item.id })}
             onToggleSaved={() => vm.toggleSaved(item)}
+            style={styles.card}
           />
         )}
+      />
+      <FilterSheet
+        visible={sheetOpen}
+        applied={vm.filter}
+        text={vm.text}
+        onApply={(next) => {
+          setSheetOpen(false);
+          vm.setFilter(next);
+        }}
+        onDismiss={() => setSheetOpen(false)}
       />
     </View>
   );
@@ -133,29 +115,28 @@ export default function ExploreScreen() {
 
 ExploreScreen.searchKey = "explore.search";
 ExploreScreen.clearKey = "explore.search.clear";
-ExploreScreen.chipKey = "explore.chip";
 ExploreScreen.idleKey = "explore.idle";
 ExploreScreen.loadingKey = "explore.loading";
 ExploreScreen.retryKey = "explore.retry";
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, gap: 2 },
-  smallBee: { width: 46, height: 37, alignSelf: "center", marginBottom: spacing.md },
+  header: { paddingHorizontal: spacing.gutter, paddingBottom: spacing.lg },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.sm },
   search: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    marginTop: spacing.lg,
     paddingHorizontal: spacing.md,
-    height: 40,
+    height: SEARCH_ROW_HEIGHT,
     borderWidth: 1,
-    borderRadius: 4,
+    borderRadius: SEARCH_ROW_RADIUS,
   },
   input: { flex: 1, fontSize: 16, paddingVertical: 0 },
-  chips: { gap: spacing.sm, paddingHorizontal: spacing.gutter, paddingVertical: spacing.lg },
-  chip: { borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: spacing.lg, paddingVertical: 6 },
   list: { flexGrow: 1, paddingBottom: spacing.xl },
+  // Cada tarjeta separada de la siguiente y con el margen de la pantalla.
+  card: { marginHorizontal: spacing.gutter, marginBottom: spacing.lg },
   center: { marginTop: spacing.xl },
   footer: { marginVertical: spacing.lg },
   idle: { flexGrow: 1, alignItems: "center", justifyContent: "center", opacity: 0.35, paddingBottom: spacing.xl },

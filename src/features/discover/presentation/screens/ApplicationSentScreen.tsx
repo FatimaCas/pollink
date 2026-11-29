@@ -17,7 +17,7 @@ const NEXT_STEPS = [
 ];
 
 // «¡Solicitud enviada!» (Figma): la mascota, el nombre del proyecto y lo que
-// sigue, con salida a «Ver proyecto» o «Ir al inicio».
+// sigue, con salida a «Ver proyecto» o «Ir al inicio» al pie de la pantalla.
 export default function ApplicationSentScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -28,31 +28,37 @@ export default function ApplicationSentScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={[styles.container, { paddingBottom: spacing.xl + insets.bottom }]}
+      contentContainerStyle={[styles.container, { paddingBottom: spacing.lg + insets.bottom }]}
     >
-      <Image source={require("../../../../../assets/images/pollink-logo.svg")} style={styles.mascot} contentFit="contain" accessibilityLabel="Pollink" />
-      <Text variant="headlineMedium" style={styles.center} testID="applicationSent.title">
-        ¡Solicitud enviada!
-      </Text>
-      <Text variant="bodyLarge" style={styles.center} testID="applicationSent.message">
-        {`Tu solicitud para unirte al proyecto ${vm.title ?? "el proyecto"} ha sido enviada.`}
-      </Text>
-      <Surface elevation={0} style={[styles.next, { backgroundColor: theme.colors.primaryContainer }]}>
-        <Text variant="titleMedium">¿Qué sigue?</Text>
-        {NEXT_STEPS.map((step, i) => (
-          <View key={step} style={styles.step}>
-            <View style={[styles.bullet, { backgroundColor: theme.colors.primary }]}>
-              <Text variant="labelSmall">{i + 1}</Text>
+      <View style={styles.top}>
+        <Image source={require("../../../../../assets/images/pollink-logo.svg")} style={styles.mascot} contentFit="contain" accessibilityLabel="Pollink" />
+        <Text variant="headlineMedium" style={styles.center} testID="applicationSent.title">
+          ¡Solicitud enviada!
+        </Text>
+        <Text variant="bodyLarge" style={[styles.center, { color: theme.colors.onSurfaceVariant }]} testID="applicationSent.message">
+          {`Tu solicitud para unirte al proyecto ${vm.title ?? "el proyecto"} ha sido enviada.`}
+        </Text>
+        <Surface elevation={0} style={[styles.next, { backgroundColor: theme.colors.primaryContainer }]}>
+          <Text variant="titleMedium" style={{ color: theme.colors.onPrimaryContainer }}>
+            ¿Qué sigue?
+          </Text>
+          {NEXT_STEPS.map((step, i) => (
+            <View key={step} style={styles.step}>
+              <View style={[styles.bullet, { backgroundColor: theme.colors.secondary }]}>
+                <Text variant="labelSmall" style={{ color: theme.colors.onSecondary }}>
+                  {i + 1}
+                </Text>
+              </View>
+              <Text variant="bodyMedium" style={[styles.stepText, { color: theme.colors.onPrimaryContainer }]}>
+                {step}
+              </Text>
             </View>
-            <Text variant="bodyMedium" style={[styles.stepText, { color: theme.colors.onSurfaceVariant }]}>
-              {step}
-            </Text>
-          </View>
-        ))}
+          ))}
+        </Surface>
+      </View>
+      <View style={styles.actions}>
         <Button
           mode="contained"
-          buttonColor={theme.colors.secondaryContainer}
-          textColor={theme.colors.onSecondaryContainer}
           contentStyle={styles.cta}
           onPress={() => navigation.dispatch(StackActions.replace("ProjectDetail", { projectId: params.projectId }))}
           testID={ApplicationSentScreen.viewProjectKey}
@@ -60,14 +66,15 @@ export default function ApplicationSentScreen() {
           Ver proyecto
         </Button>
         <Button
-          mode="outlined"
+          mode="text"
+          textColor={theme.colors.onSurface}
           contentStyle={styles.cta}
           onPress={() => navigation.navigate("Tabs", { screen: "Discover" })}
           testID={ApplicationSentScreen.homeKey}
         >
           Ir al inicio
         </Button>
-      </Surface>
+      </View>
     </ScrollView>
   );
 }
@@ -76,12 +83,15 @@ ApplicationSentScreen.viewProjectKey = "applicationSent.viewProject";
 ApplicationSentScreen.homeKey = "applicationSent.home";
 
 const styles = StyleSheet.create({
-  container: { padding: spacing.gutter, gap: spacing.md, alignItems: "stretch" },
-  mascot: { height: 160, marginTop: spacing.xl, marginBottom: spacing.lg },
+  // Contenido arriba y botones al pie; con poco alto, todo se desplaza junto.
+  container: { flexGrow: 1, justifyContent: "space-between", padding: spacing.gutter, gap: spacing.xl },
+  top: { gap: spacing.md },
+  mascot: { height: 128, marginTop: spacing.xl, marginBottom: spacing.sm },
   center: { textAlign: "center" },
-  next: { borderRadius: radius.md * 2, padding: spacing.lg, gap: spacing.sm, marginTop: spacing.lg },
-  step: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  bullet: { width: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  next: { borderRadius: radius.md * 2, padding: spacing.lg, gap: spacing.md, marginTop: spacing.md },
+  step: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  bullet: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   stepText: { flex: 1 },
+  actions: { gap: spacing.xs },
   cta: { height: 48 },
 });

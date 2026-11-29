@@ -7,6 +7,7 @@ import { TOKENS } from "@/src/core/di/tokens";
 import { DiscoverRepository } from "@/src/features/discover/domain/repositories/DiscoverRepository";
 import { useApplicationSentViewModel } from "@/src/features/discover/presentation/viewmodels/useApplicationSentViewModel";
 import { useSavedProjectsViewModel } from "@/src/features/discover/presentation/viewmodels/useSavedProjectsViewModel";
+import { ProjectRepository } from "@/src/features/projects/domain/repositories/ProjectRepository";
 import { fake } from "../../support/fake";
 import { project } from "../../support/discoverFixtures";
 import { fakeSession } from "../../support/sessionMock";
@@ -14,8 +15,10 @@ import { fakeSession } from "../../support/sessionMock";
 let mockSession = fakeSession();
 jest.mock("@/src/features/auth/presentation/context/SessionContext", () => ({ useSession: () => mockSession }));
 
-function wrapper(repo: Partial<DiscoverRepository>) {
-  const c = new Container().register(TOKENS.DiscoverRepo, fake<DiscoverRepository>(repo, "DiscoverRepo"));
+function wrapper(repo: Partial<DiscoverRepository>, projects: Partial<ProjectRepository> = {}) {
+  const c = new Container()
+    .register(TOKENS.DiscoverRepo, fake<DiscoverRepository>(repo, "DiscoverRepo"))
+    .register(TOKENS.ProjectRepo, fake<ProjectRepository>(projects, "ProjectRepo"));
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return <DIProvider container={c}>{children}</DIProvider>;
   };
@@ -33,6 +36,20 @@ describe("useSavedProjectsViewModel", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(savedProjects).toHaveBeenCalledWith("u2");
     expect(result.current.projects.map((p) => p.id)).toEqual(["a"]);
+  });
+
+  test("completa los miembros que el guardado no trae y, si falla, sale sin ellos", async () => {
+    const saved = async () => [project({ id: "a", memberCount: null }), project({ id: "b", memberCount: 2 })];
+    const getProjects = jest.fn().mockResolvedValue([{ id: "a", memberCount: 4 }]);
+    const ok = renderHook(() => useSavedProjectsViewModel(), { wrapper: wrapper({ savedProjects: saved }, { getProjects }) });
+    await waitFor(() => expect(ok.result.current.projects.map((p) => p.memberCount)).toEqual([4, 2]));
+    expect(getProjects).toHaveBeenCalledWith(["a"]);
+
+    const broken = renderHook(() => useSavedProjectsViewModel(), {
+      wrapper: wrapper({ savedProjects: saved }, { getProjects: async () => { throw new Error("x"); } }),
+    });
+    await waitFor(() => expect(broken.result.current.loading).toBe(false));
+    expect(broken.result.current.projects.map((p) => p.memberCount)).toEqual([null, 2]);
   });
 
   test("sin sesión no lee nada y no queda cargando", () => {

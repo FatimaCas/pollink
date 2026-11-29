@@ -5,23 +5,16 @@ import { TOKENS } from "@/src/core/di/tokens";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
 import { messageOf } from "@/src/core/utils/formatters";
 import { DiscoverProject } from "../../domain/entities/DiscoverProject";
-import { sortForMode } from "../../domain/entities/FeedMode";
-import { FilterOption } from "../../domain/entities/ProjectFilter";
+import { activeCount, NO_FILTER, ProjectFilter } from "../../domain/entities/ProjectFilter";
 import { DiscoverRepository } from "../../domain/repositories/DiscoverRepository";
 import { FEED_PAGE_SIZE } from "./useDiscoverViewModel";
 import { useSavedToggle } from "./useSavedToggle";
 
-// Los chips de Explorar: «Todos», «Destacados» (los de más avance primero) o
-// una carrera (su clave normalizada).
-export type ExploreChip = { kind: "all" } | { kind: "featured" } | { kind: "career"; key: string };
-
-// Cuántas carreras se ofrecen como chip: las de más proyectos.
-export const EXPLORE_CAREER_CHIPS = 6;
 // Espera tras la última tecla antes de buscar.
 export const SEARCH_DEBOUNCE_MS = 300;
 
-// Estado de Explorar: el texto, el chip elegido y los resultados paginados.
-// Sin texto y con «Todos» no se busca nada: la pantalla muestra la abeja.
+// Estado de Explorar: el texto, los filtros de la hoja y los resultados
+// paginados. Sin texto y sin filtros no se busca nada: la pantalla muestra la abeja.
 export function useExploreViewModel() {
   const repo = useInject<DiscoverRepository>(TOKENS.DiscoverRepo);
   const snackbar = useSnackbar();
@@ -29,8 +22,7 @@ export function useExploreViewModel() {
 
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
-  const [chip, setChip] = useState<ExploreChip>({ kind: "all" });
-  const [careers, setCareers] = useState<FilterOption[]>([]);
+  const [filter, setFilter] = useState<ProjectFilter>(NO_FILTER);
   const [loaded, setLoaded] = useState<DiscoverProject[]>([]);
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -43,26 +35,7 @@ export function useExploreViewModel() {
     loadedCount.current = loaded.length;
   }, [loaded]);
 
-  const career = chip.kind === "career" ? chip.key : null;
-  const idle = query.trim() === "" && chip.kind === "all";
-
-  // Las carreras con más proyectos, para los chips. Si fallan, quedan «Todos» y «Destacados».
-  useEffect(() => {
-    let cancelled = false;
-    repo
-      .filterOptions({ career: null, onlyOpen: false })
-      .then((options) => {
-        if (cancelled) return;
-        const top = [...options.careers]
-          .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
-          .slice(0, EXPLORE_CAREER_CHIPS);
-        setCareers(top);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [repo]);
+  const idle = query.trim() === "" && activeCount(filter) === 0;
 
   // El texto se busca cuando se deja de escribir.
   useEffect(() => {
@@ -72,15 +45,15 @@ export function useExploreViewModel() {
 
   // La búsqueda que toca (`null` en reposo) y la última que respondió: mientras
   // no coinciden, se está cargando.
-  const searchKey = idle ? null : `${career ?? ""}|${query}`;
+  const searchKey = idle ? null : `${filter.careers.join(",")}|${filter.skills.join(",")}|${filter.onlyOpen}|${query}`;
   const [resolvedKey, setResolvedKey] = useState<string | null>(null);
   const loading = searchKey !== null && resolvedKey !== searchKey;
 
   const search = useCallback(
-    async (q: string, c: string | null, key: string) => {
+    async (q: string, f: ProjectFilter, key: string) => {
       const mine = ++ticket.current;
       try {
-        const page = await repo.searchPage({ text: q, career: c, limit: FEED_PAGE_SIZE, offset: 0 });
+        const page = await repo.searchPage({ text: q, filter: f, limit: FEED_PAGE_SIZE, offset: 0 });
         if (mine !== ticket.current) return;
         setLoaded(page.projects);
         setTotal(page.total);
@@ -105,22 +78,22 @@ export function useExploreViewModel() {
       return;
     }
     (async () => {
-      await search(query, career, searchKey);
+      await search(query, filter, searchKey);
     })();
-  }, [searchKey, query, career, search]);
+  }, [searchKey, query, filter, search]);
 
   const retry = useCallback(() => {
     if (searchKey === null) return;
     setResolvedKey(null);
-    return search(query, career, searchKey);
-  }, [search, query, career, searchKey]);
+    return search(query, filter, searchKey);
+  }, [search, query, filter, searchKey]);
 
   const loadMore = useCallback(async () => {
     if (idle || loading || loadingMore || loadedCount.current >= total) return;
     const mine = ticket.current;
     setLoadingMore(true);
     try {
-      const page = await repo.searchPage({ text: query, career, limit: FEED_PAGE_SIZE, offset: loadedCount.current });
+      const page = await repo.searchPage({ text: query, filter, limit: FEED_PAGE_SIZE, offset: loadedCount.current });
       if (mine !== ticket.current) return;
       setLoaded((current) => {
         const seen = new Set(current.map((p) => p.id));
@@ -132,16 +105,15 @@ export function useExploreViewModel() {
     } finally {
       setLoadingMore(false);
     }
-  }, [repo, idle, query, career, loading, loadingMore, total, snackbar]);
+  }, [repo, idle, query, filter, loading, loadingMore, total, snackbar]);
 
-  const projects = idle ? [] : chip.kind === "featured" ? sortForMode(loaded, "featured") : loaded;
+  const projects = idle ? [] : loaded;
 
   return {
     text,
     setText,
-    chip,
-    setChip,
-    careers,
+    filter,
+    setFilter,
     idle,
     projects,
     total,

@@ -5,34 +5,29 @@ import { normalizeLabel } from "@/src/core/utils/normalizeLabel";
 import { DiscoverDataSource } from "./DiscoverDataSource";
 
 // El feed en memoria: las mismas filas que devolvería Roble, con el filtro
-// hecho en JS (en Roble lo hace el SQL de `proyectos_filtrados`).
+// hecho en JS (en Roble lo hace el SQL de `proyectos_filtrados` y
+// `buscar_proyectos`).
 export class DiscoverInMemoryDataSource implements DiscoverDataSource {
   constructor(private readonly data: DummyData) {}
 
-  async queryFeed({ career, skill, onlyOpen, limit, offset }: Parameters<DiscoverDataSource["queryFeed"]>[0]) {
-    await this.data.delay();
-    const matching = this.projects()
-      .filter((p) => !onlyOpen || p.status === "open")
-      .filter((p) => !career || toStringList(p.jobs).some((j) => normalizeLabel(j) === career))
-      .filter((p) => !skill || toStringList(p.skills).some((s) => normalizeLabel(s) === skill))
-      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    return matching
-      .slice(offset, offset + limit)
-      .map((p) => ({ ...p, member_count: this.memberCount(p._id), total: matching.length }));
+  queryFeed(params: Parameters<DiscoverDataSource["queryFeed"]>[0]) {
+    return this.querySearch({ ...params, text: "" });
   }
 
-  async querySearch({ text, career, limit, offset }: Parameters<DiscoverDataSource["querySearch"]>[0]) {
+  async querySearch({ text, careers, skills, onlyOpen, limit, offset }: Parameters<DiscoverDataSource["querySearch"]>[0]) {
     await this.data.delay();
     const matching = this.projects()
       .filter((p) => !text || normalizeLabel(`${p.title ?? ""} ${p.description ?? ""}`).includes(text))
-      .filter((p) => !career || toStringList(p.jobs).some((j) => normalizeLabel(j) === career))
+      .filter((p) => !onlyOpen || p.status === "open")
+      .filter((p) => careers.length === 0 || toStringList(p.jobs).some((j) => careers.includes(normalizeLabel(j))))
+      .filter((p) => skills.length === 0 || toStringList(p.skills).some((s) => skills.includes(normalizeLabel(s))))
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     return matching
       .slice(offset, offset + limit)
       .map((p) => ({ ...p, member_count: this.memberCount(p._id), total: matching.length }));
   }
 
-  async queryFilterOptions({ career, onlyOpen }: Parameters<DiscoverDataSource["queryFilterOptions"]>[0]) {
+  async queryFilterOptions({ careers, onlyOpen }: Parameters<DiscoverDataSource["queryFilterOptions"]>[0]) {
     await this.data.delay();
     const base = this.projects().filter((p) => !onlyOpen || p.status === "open");
     const rows: Row[] = [];
@@ -58,7 +53,8 @@ export class DiscoverInMemoryDataSource implements DiscoverDataSource {
       }
     };
     collect("career", base, (p) => toStringList(p.jobs));
-    const withCareer = career ? base.filter((p) => toStringList(p.jobs).some((j) => normalizeLabel(j) === career)) : base;
+    const withCareer =
+      careers.length > 0 ? base.filter((p) => toStringList(p.jobs).some((j) => careers.includes(normalizeLabel(j)))) : base;
     collect("skill", withCareer, (p) => toStringList(p.skills));
     return rows;
   }
