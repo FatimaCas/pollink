@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { Button, useTheme } from "react-native-paper";
 import { EmptyState } from "@/src/core/components/EmptyState";
@@ -9,17 +9,17 @@ import { spacing } from "@/src/theme/tokens";
 import { DiscoverProject } from "../../domain/entities/DiscoverProject";
 import { FeedModePicker } from "../components/FeedModePicker";
 import { FeedPager } from "../components/FeedPager";
-import { FilterBar } from "../components/FilterBar";
-import { FilterSheet } from "../components/FilterSheet";
 import { ProjectCard } from "../components/ProjectCard";
 import { useDiscoverViewModel } from "../viewmodels/useDiscoverViewModel";
 
-// La pestaña Descubrir: la cabecera común, el selector de modo y barra de filtros fijos arriba, y debajo el feed de proyectos como páginas verticales (una tarjeta
-// por deslizamiento, como en Imker). Cada estado tiene su pantalla: cargando,
-// error con reintento, feed vacío y filtros sin coincidencias.
+// La pestaña Descubrir: la cabecera común y el selector de modo («Para ti»,
+// «Destacados», «Comunidad») fijos arriba, y debajo el feed de proyectos como
+// páginas verticales (una tarjeta por deslizamiento, como en Imker). Buscar y
+// filtrar es de Explorar. Cada estado tiene su pantalla: cargando, error con
+// reintento y feed vacío.
 export default function DiscoverScreen() {
   const session = useSession();
-  // Con `key`, cambiar de sesión remonta el feed: filtros y modo vuelven al principio.
+  // Con `key`, cambiar de sesión remonta el feed: el modo vuelve al principio.
   return <DiscoverFeed key={session.user?.userId ?? "sin-sesion"} />;
 }
 
@@ -27,13 +27,11 @@ function DiscoverFeed() {
   const theme = useTheme();
   const navigation = useNavigation();
   const vm = useDiscoverViewModel();
-  const [sheetOpen, setSheetOpen] = useState(false);
   const pager = useRef<FlatList<DiscoverProject>>(null);
 
   const hasProjects = vm.projects.length > 0;
 
-  // Cambiar el modo reordena el feed: se vuelve a la primera tarjeta. Cambiar
-  // un filtro no lo necesita: recarga y el feed se monta de nuevo desde arriba.
+  // Cambiar el modo reordena el feed: se vuelve a la primera tarjeta.
   useEffect(() => {
     pager.current?.scrollToOffset({ offset: 0, animated: false });
   }, [vm.mode]);
@@ -50,19 +48,6 @@ function DiscoverFeed() {
         action={
           <Button mode="contained" onPress={vm.retry} testID={DiscoverScreen.retryKey}>
             Reintentar
-          </Button>
-        }
-      />
-    );
-  } else if (!hasProjects && vm.filtered) {
-    body = (
-      <EmptyState
-        icon="magnify-close"
-        title="Ningún proyecto coincide"
-        message="Prueba con otra carrera o habilidad, o quita algún filtro."
-        action={
-          <Button mode="contained" onPress={vm.clearFilter} testID={DiscoverScreen.clearKey}>
-            Limpiar filtros
           </Button>
         }
       />
@@ -107,38 +92,22 @@ function DiscoverFeed() {
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       <TabHeader title="Descubrir" />
       <View style={styles.header}>
-        <View style={styles.controls}>
-          <FeedModePicker mode={vm.mode} onSelect={vm.setMode} />
-          {/* Sin datos todavía (o con el feed vacío y sin filtros) no hay nada que filtrar. */}
-          {!vm.loading && !vm.error && (hasProjects || vm.filtered) ? (
-            <FilterBar filter={vm.filter} total={vm.total} onOpen={() => setSheetOpen(true)} />
-          ) : null}
-        </View>
+        <FeedModePicker mode={vm.mode} onSelect={vm.setMode} />
       </View>
       <View style={styles.body}>{body}</View>
-      <FilterSheet
-        visible={sheetOpen}
-        applied={vm.filter}
-        onApply={(next) => {
-          setSheetOpen(false);
-          vm.setFilter(next);
-        }}
-        onDismiss={() => setSheetOpen(false)}
-      />
     </View>
   );
 }
 
 DiscoverScreen.loadingKey = "discover.loading";
 DiscoverScreen.retryKey = "discover.retry";
-DiscoverScreen.clearKey = "discover.clear";
 DiscoverScreen.reloadKey = "discover.reload";
 DiscoverScreen.feedKey = "discover.feed";
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { paddingHorizontal: spacing.gutter },
-  controls: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  // El selector no se estira: queda a la izquierda, con su ancho.
+  header: { paddingHorizontal: spacing.gutter, alignItems: "flex-start" },
   body: { flex: 1 },
   center: { marginTop: spacing.xl },
   card: { flex: 1 },

@@ -84,15 +84,16 @@ test("pageShown pide la siguiente tanda solo a 3 tarjetas del final", async () =
   expect(feedPage).toHaveBeenLastCalledWith({ filter: NO_FILTER, limit: 10, offset: 10 });
 });
 
-test("aplicar un filtro recarga desde la primera página y clearFilter lo quita", async () => {
-  const feedPage = jest.fn().mockResolvedValue({ projects: [], total: 0 });
+test("el feed de Descubrir no se filtra: siempre pide sin filtros", async () => {
+  const feedPage = jest.fn().mockResolvedValue({ projects: [project({ id: "a" })], total: 1 });
   const { result } = setup({ feedPage });
   await waitFor(() => expect(result.current.loading).toBe(false));
-  act(() => result.current.setFilter({ careers: ["ing", "bio"], skills: [], onlyOpen: true }));
-  await waitFor(() => expect(feedPage).toHaveBeenLastCalledWith({ filter: { careers: ["ing", "bio"], skills: [], onlyOpen: true }, limit: 10, offset: 0 }));
-  expect(result.current.filtered).toBe(true);
-  act(() => result.current.clearFilter());
-  await waitFor(() => expect(result.current.filtered).toBe(false));
+  await act(async () => {
+    await result.current.reload();
+  });
+  expect(feedPage).toHaveBeenCalledTimes(2);
+  for (const [params] of feedPage.mock.calls) expect(params.filter).toEqual(NO_FILTER);
+  expect(result.current).not.toHaveProperty("setFilter");
 });
 
 test("guardar marca al instante y deshace si el servidor falla", async () => {

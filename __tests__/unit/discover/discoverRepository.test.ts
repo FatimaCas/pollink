@@ -40,15 +40,23 @@ describe("feedPage", () => {
 });
 
 describe("searchPage", () => {
-  test("normaliza el texto, manda '' sin carrera y convierte la página", async () => {
+  test("normaliza el texto, pasa los filtros y convierte la página", async () => {
     const querySearch = jest.fn().mockResolvedValue([row()]);
-    const page = await repo({ querySearch }).searchPage({ text: "  Fresas CON Crema ", career: null, limit: 10, offset: 0 });
-    expect(querySearch).toHaveBeenCalledWith({ text: "fresas con crema", career: "", limit: 10, offset: 0 });
+    const filter = { careers: ["ing", "bio"], skills: ["postres"], onlyOpen: true };
+    const page = await repo({ querySearch }).searchPage({ text: "  Fresas CON Crema ", filter, limit: 10, offset: 0 });
+    expect(querySearch).toHaveBeenCalledWith({
+      text: "fresas con crema",
+      careers: ["ing", "bio"],
+      skills: ["postres"],
+      onlyOpen: true,
+      limit: 10,
+      offset: 0,
+    });
     expect(page.total).toBe(7);
     expect(page.projects[0]).toMatchObject({ id: "p1", title: "Fresitas" });
   });
 
-  test("en memoria busca en título y descripción, sin tildes, y filtra por carrera", async () => {
+  test("en memoria busca en título y descripción, sin tildes, y filtra por carreras", async () => {
     const data = new DummyData({ latencyMs: 0 });
     const p = (id: string, title: string, description: string, jobs: string[], createdAt: string) => ({
       _id: id, _owner: "u1", title, description, jobs: JSON.stringify(jobs), skills: "[]", status: "open", progress: 0, createdAt,
@@ -59,11 +67,12 @@ describe("searchPage", () => {
       p("c", "Huerta", "Cultivos", ["Biología"], "2026-10-03"),
     );
     const memory = new DiscoverRepositoryImpl(new DiscoverInMemoryDataSource(data), clock);
-    const ids = async (text: string, career: string | null = null) =>
-      (await memory.searchPage({ text, career, limit: 10, offset: 0 })).projects.map((x) => x.id);
+    const ids = async (text: string, careers: string[] = []) =>
+      (await memory.searchPage({ text, filter: { ...NO_FILTER, careers }, limit: 10, offset: 0 })).projects.map((x) => x.id);
     expect(await ids("CAFE")).toEqual(["b", "a"]);
-    expect(await ids("cafe", "gastronomia")).toEqual(["a"]);
-    expect(await ids("", "biologia")).toEqual(["c"]);
+    expect(await ids("cafe", ["gastronomia"])).toEqual(["a"]);
+    expect(await ids("", ["biologia"])).toEqual(["c"]);
+    expect(await ids("", ["biologia", "gastronomia"])).toEqual(["c", "a"]);
     expect(await ids("nada")).toEqual([]);
   });
 });

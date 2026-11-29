@@ -27,9 +27,16 @@ export class DiscoverRepositoryImpl implements DiscoverRepository {
     return toPage(rows);
   }
 
-  async searchPage({ text, career, limit, offset }: Parameters<DiscoverRepository["searchPage"]>[0]): Promise<FeedPage> {
+  async searchPage({ text, filter, limit, offset }: Parameters<DiscoverRepository["searchPage"]>[0]): Promise<FeedPage> {
     const rows = await this.guard(() =>
-      this.source.querySearch({ text: normalizeLabel(text), career: career ?? "", limit, offset }),
+      this.source.querySearch({
+        text: normalizeLabel(text),
+        careers: filter.careers,
+        skills: filter.skills,
+        onlyOpen: filter.onlyOpen,
+        limit,
+        offset,
+      }),
     );
     return toPage(rows);
   }

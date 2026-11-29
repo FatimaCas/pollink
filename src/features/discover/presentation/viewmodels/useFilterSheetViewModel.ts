@@ -20,7 +20,9 @@ export interface ActiveFilter {
 //
 // Se pueden elegir varias carreras y varias habilidades. Quitar una carrera solo
 // suelta las habilidades que ya no ofrece ninguna de las que quedan.
-export function useFilterSheetViewModel(applied: ProjectFilter) {
+//
+// `text` es lo escrito en la búsqueda de Explorar: el conteo lo tiene en cuenta.
+export function useFilterSheetViewModel(applied: ProjectFilter, text = "") {
   const repo = useInject<DiscoverRepository>(TOKENS.DiscoverRepo);
   const [draft, setDraft] = useState<ProjectFilter>(applied);
   const [options, setOptions] = useState<FilterOptions>(EMPTY_OPTIONS);
@@ -56,13 +58,13 @@ export function useFilterSheetViewModel(applied: ProjectFilter) {
     const [c, s] = draftKey.split("|");
     const filter = { careers: c ? c.split(",") : [], skills: s ? s.split(",") : [], onlyOpen };
     repo
-      .feedPage({ filter, limit: 1, offset: 0 })
+      .searchPage({ text, filter, limit: 1, offset: 0 })
       .then((page) => !cancelled && setCounted({ key: draftKey, total: page.total }))
       .catch(() => !cancelled && setCounted(null));
     return () => {
       cancelled = true;
     };
-  }, [repo, onlyOpen, draftKey]);
+  }, [repo, text, onlyOpen, draftKey]);
 
   // La etiqueta visible de una clave; si las opciones aún no llegan, la clave.
   const labelOf = (kind: "career" | "skill", key: string) =>

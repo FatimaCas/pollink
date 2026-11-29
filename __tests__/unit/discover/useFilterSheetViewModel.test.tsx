@@ -23,14 +23,20 @@ function optionsFor({ careers: picked }: { careers: string[] }): FilterOptions {
   return { careers, skills };
 }
 
-function setup(applied: ProjectFilter = NO_FILTER, repo: Partial<DiscoverRepository> = {}) {
-  const feedPage = jest.fn(async ({ filter }: { filter: ProjectFilter }) => ({ projects: [], total: 5 - filter.careers.length - filter.skills.length }));
+function setup(applied: ProjectFilter = NO_FILTER, repo: Partial<DiscoverRepository> = {}, text = "") {
+  const searchPage = jest.fn(async ({ filter }: { filter: ProjectFilter }) => ({ projects: [], total: 5 - filter.careers.length - filter.skills.length }));
   const filterOptions = jest.fn(async (params: { careers: string[]; onlyOpen: boolean }) => optionsFor(params));
-  const c = new Container().register(TOKENS.DiscoverRepo, fake<DiscoverRepository>({ feedPage, filterOptions, ...repo }, "DiscoverRepo"));
+  const c = new Container().register(TOKENS.DiscoverRepo, fake<DiscoverRepository>({ searchPage, filterOptions, ...repo }, "DiscoverRepo"));
   const wrapper = ({ children }: { children: React.ReactNode }) => <DIProvider container={c}>{children}</DIProvider>;
-  const hook = renderHook(() => useFilterSheetViewModel(applied), { wrapper });
-  return { ...hook, feedPage, filterOptions };
+  const hook = renderHook(() => useFilterSheetViewModel(applied, text), { wrapper });
+  return { ...hook, searchPage, filterOptions };
 }
+
+test("el conteo tiene en cuenta lo escrito en la búsqueda", async () => {
+  const { result, searchPage } = setup(NO_FILTER, {}, "fresas");
+  await waitFor(() => expect(result.current.resultCount).toBe(5));
+  expect(searchPage).toHaveBeenCalledWith({ text: "fresas", filter: NO_FILTER, limit: 1, offset: 0 });
+});
 
 test("el borrador parte de lo aplicado y carga opciones y conteo", async () => {
   const { result, filterOptions } = setup();
@@ -87,7 +93,7 @@ test("si no se pueden cargar las opciones lo dice, y el conteo queda sin dato", 
     filterOptions: async () => {
       throw new Error("sin red");
     },
-    feedPage: async () => {
+    searchPage: async () => {
       throw new Error("x");
     },
   });

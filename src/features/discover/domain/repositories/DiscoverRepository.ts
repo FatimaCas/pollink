@@ -13,9 +13,9 @@ export interface DiscoverRepository {
   feedPage(params: { filter: ProjectFilter; limit: number; offset: number }): Promise<FeedPage>;
 
   // Una página de Explorar: proyectos cuyo título o descripción contienen
-  // `text` (sin distinguir mayúsculas ni tildes), de la carrera `career` (clave
-  // normalizada) si viene. Más recientes primero.
-  searchPage(params: { text: string; career: string | null; limit: number; offset: number }): Promise<FeedPage>;
+  // `text` (sin distinguir mayúsculas ni tildes) y que cumplen `filter`, con la
+  // misma regla que el feed. Más recientes primero.
+  searchPage(params: { text: string; filter: ProjectFilter; limit: number; offset: number }): Promise<FeedPage>;
 
   // Las opciones de la hoja de filtros. Las carreras no dependen de las
   // habilidades elegidas; las habilidades son las de los proyectos con alguna

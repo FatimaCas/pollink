@@ -1,9 +1,13 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import React from "react";
+import { Modal } from "react-native";
 
 import { Container } from "@/src/core/di/container";
 import { TOKENS } from "@/src/core/di/tokens";
 import { DiscoverRepository } from "@/src/features/discover/domain/repositories/DiscoverRepository";
+import { NO_FILTER } from "@/src/features/discover/domain/entities/ProjectFilter";
+import { FilterButton } from "@/src/features/discover/presentation/components/FilterButton";
+import { FilterSheet } from "@/src/features/discover/presentation/components/FilterSheet";
 import ExploreScreen from "@/src/features/discover/presentation/screens/ExploreScreen";
 import { fake } from "../../support/fake";
 import { project } from "../../support/discoverFixtures";
@@ -23,10 +27,10 @@ jest.mock("@react-navigation/native", () => ({
 
 const options = {
   careers: [
-    { key: "diseno", label: "Diseño", count: 1 },
-    { key: "moda", label: "Moda", count: 3 },
+    { key: "gastronomia", label: "Gastronomía", count: 2 },
+    { key: "biologia", label: "Biología", count: 1 },
   ],
-  skills: [],
+  skills: [{ key: "postres", label: "Postres", count: 1 }],
 };
 
 function setup(repo: Partial<DiscoverRepository>) {
@@ -37,18 +41,21 @@ function setup(repo: Partial<DiscoverRepository>) {
   return renderScreen(ExploreScreen, c);
 }
 
+const page = (titles: string[]) => ({ projects: titles.map((t) => project({ id: t, title: t })), total: titles.length });
+
 beforeEach(() => mockNavigate.mockClear());
 
-test("en reposo muestra la abeja y no busca; las carreras salen como chips, la de más proyectos primero", async () => {
+test("en reposo muestra la abeja y no busca; la búsqueda y el botón de filtros van en la misma fila", async () => {
   const searchPage = jest.fn();
   setup({ searchPage });
   expect(screen.getByTestId(ExploreScreen.idleKey)).toBeTruthy();
   // La cabecera común: «Explorar» y el logo en la misma fila.
   expect(within(screen.getByTestId("tabHeader")).getByText("Explorar")).toBeTruthy();
   expect(screen.getByTestId("tabHeader.logo")).toBeTruthy();
-  await screen.findByTestId(`${ExploreScreen.chipKey}.career.moda`);
-  const labels = screen.getAllByText(/^(Todos|Destacados|Moda|Diseño)$/).map((n) => n.props.children);
-  expect(labels).toEqual(["Todos", "Destacados", "Moda", "Diseño"]);
+  expect(screen.getByTestId(ExploreScreen.searchKey)).toBeTruthy();
+  expect(screen.getByLabelText("Filtros")).toBeTruthy();
+  // Ya no hay chips de categorías.
+  expect(screen.queryByText("Todos")).toBeNull();
   expect(searchPage).not.toHaveBeenCalled();
 });
 
@@ -58,29 +65,77 @@ test("escribir busca por texto y tocar un resultado abre el proyecto", async () 
   fireEvent.changeText(screen.getByTestId(ExploreScreen.searchKey), "fresas");
   expect(await screen.findByText("Fresitas")).toBeTruthy();
   expect(searchPage).toHaveBeenCalledTimes(1);
-  expect(searchPage).toHaveBeenCalledWith({ text: "fresas", career: null, limit: 10, offset: 0 });
+  expect(searchPage).toHaveBeenCalledWith({ text: "fresas", filter: NO_FILTER, limit: 10, offset: 0 });
   fireEvent.press(screen.getByTestId("projectCard.a"));
   expect(mockNavigate).toHaveBeenCalledWith("ProjectDetail", { projectId: "a" });
 });
 
-test("un chip de carrera busca sin texto; «Todos» vuelve a la abeja", async () => {
-  const searchPage = jest.fn().mockResolvedValue({ projects: [project({ id: "m", title: "Pasarela" })], total: 1 });
+test("filtrar sin texto busca con los filtros; el botón cuenta los filtros puestos", async () => {
+  const searchPage = jest.fn(async () => page(["Pasarela"]));
   setup({ searchPage });
-  fireEvent.press(await screen.findByTestId(`${ExploreScreen.chipKey}.career.moda`));
+  fireEvent.press(screen.getByTestId(FilterButton.key));
+  fireEvent.press(await screen.findByTestId(`${FilterSheet.careerKey}.gastronomia`));
+  fireEvent.press(screen.getByTestId(`${FilterSheet.careerKey}.biologia`));
+  // Los filtros puestos se ven dentro de la hoja.
+  const sheet = within(screen.UNSAFE_getByType(Modal));
+  expect(await sheet.findByText("2 filtros activos")).toBeTruthy();
+  fireEvent.press(screen.getByTestId(FilterSheet.applyKey));
   expect(await screen.findByText("Pasarela")).toBeTruthy();
-  expect(searchPage).toHaveBeenCalledWith({ text: "", career: "moda", limit: 10, offset: 0 });
-  fireEvent.press(screen.getByTestId(`${ExploreScreen.chipKey}.all`));
-  expect(screen.getByTestId(ExploreScreen.idleKey)).toBeTruthy();
-  expect(screen.queryByText("Pasarela")).toBeNull();
+  expect(searchPage).toHaveBeenLastCalledWith({
+    text: "",
+    filter: { careers: ["gastronomia", "biologia"], skills: [], onlyOpen: false },
+    limit: 10,
+    offset: 0,
+  });
+  expect(screen.getByLabelText("Filtros (2)")).toBeTruthy();
 });
 
-test("«Destacados» pone primero el de más avance", async () => {
-  const projects = [project({ id: "low", title: "Bajo", progress: 5 }), project({ id: "high", title: "Alto", progress: 95 })];
-  setup({ searchPage: async () => ({ projects, total: 2 }) });
-  fireEvent.press(screen.getByTestId(`${ExploreScreen.chipKey}.featured`));
-  await screen.findByText("Bajo");
-  const titles = screen.getAllByText(/^(Bajo|Alto)$/).map((n) => n.props.children);
-  expect(titles).toEqual(["Alto", "Bajo"]);
+test("la hoja cuenta con lo escrito y el texto se combina con los filtros", async () => {
+  const searchPage = jest.fn(async ({ text, filter }: { text: string; filter: { onlyOpen: boolean } }) =>
+    text === "fresas" && filter.onlyOpen ? page(["Fresitas abierto"]) : page(["Uno", "Dos", "Tres"]),
+  );
+  setup({ searchPage });
+  fireEvent.changeText(screen.getByTestId(ExploreScreen.searchKey), "fresas");
+  await screen.findByText("Uno");
+  fireEvent.press(screen.getByTestId(FilterButton.key));
+  await waitFor(() => expect(screen.getByText("Ver 3 proyectos")).toBeTruthy());
+  fireEvent(await screen.findByTestId(FilterSheet.openOnlyKey), "valueChange", true);
+  await waitFor(() => expect(screen.getByText("Ver 1 proyecto")).toBeTruthy());
+  fireEvent.press(screen.getByTestId(FilterSheet.applyKey));
+  expect(await screen.findByText("Fresitas abierto")).toBeTruthy();
+});
+
+test("quitar un filtro activo deja los demás", async () => {
+  const searchPage = jest.fn(async () => page(["Todos"]));
+  setup({ searchPage });
+  fireEvent.press(screen.getByTestId(FilterButton.key));
+  fireEvent.press(await screen.findByTestId(`${FilterSheet.careerKey}.gastronomia`));
+  fireEvent.press(screen.getByTestId(`${FilterSheet.careerKey}.biologia`));
+  fireEvent(screen.getByTestId(FilterSheet.openOnlyKey), "valueChange", true);
+  expect(await screen.findByText("3 filtros activos")).toBeTruthy();
+  fireEvent.press(screen.getByLabelText("Quitar filtro Gastronomía"));
+  expect(await screen.findByText("2 filtros activos")).toBeTruthy();
+  expect(screen.queryByTestId(`${FilterSheet.activeKey}.career.gastronomia`)).toBeNull();
+  expect(screen.getByTestId(`${FilterSheet.activeKey}.career.biologia`)).toBeTruthy();
+  expect(screen.getByTestId(`${FilterSheet.activeKey}.open.open`)).toBeTruthy();
+  fireEvent.press(screen.getByTestId(FilterSheet.applyKey));
+  await waitFor(() =>
+    expect(searchPage).toHaveBeenLastCalledWith({ text: "", filter: { careers: ["biologia"], skills: [], onlyOpen: true }, limit: 10, offset: 0 }),
+  );
+});
+
+test("quitar todos los filtros sin texto vuelve a la abeja", async () => {
+  setup({ searchPage: async () => page(["Pasarela"]) });
+  fireEvent.press(screen.getByTestId(FilterButton.key));
+  fireEvent.press(await screen.findByTestId(`${FilterSheet.careerKey}.gastronomia`));
+  fireEvent.press(screen.getByTestId(FilterSheet.applyKey));
+  expect(await screen.findByText("Pasarela")).toBeTruthy();
+  fireEvent.press(screen.getByTestId(FilterButton.key));
+  fireEvent.press(await screen.findByTestId(FilterSheet.clearKey));
+  await waitFor(() => expect(screen.getByTestId(FilterSheet.applyKey)).not.toBeDisabled());
+  fireEvent.press(screen.getByTestId(FilterSheet.applyKey));
+  expect(await screen.findByTestId(ExploreScreen.idleKey)).toBeTruthy();
+  expect(screen.queryByText("Pasarela")).toBeNull();
 });
 
 test("sin resultados lo dice", async () => {

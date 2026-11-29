@@ -15,24 +15,27 @@ import { useFilterSheetViewModel } from "../viewmodels/useFilterSheetViewModel";
 export function FilterSheet({
   visible,
   applied,
+  text = "",
   onApply,
   onDismiss,
 }: {
   visible: boolean;
   applied: ProjectFilter;
+  // Lo escrito en la búsqueda: el número de «Ver N proyectos» lo tiene en cuenta.
+  text?: string;
   onApply: (filter: ProjectFilter) => void;
   onDismiss: () => void;
 }) {
   return (
     <BottomSheet visible={visible} onDismiss={onDismiss}>
-      {visible ? <SheetBody applied={applied} onApply={onApply} /> : null}
+      {visible ? <SheetBody applied={applied} text={text} onApply={onApply} /> : null}
     </BottomSheet>
   );
 }
 
-function SheetBody({ applied, onApply }: { applied: ProjectFilter; onApply: (filter: ProjectFilter) => void }) {
+function SheetBody({ applied, text, onApply }: { applied: ProjectFilter; text: string; onApply: (filter: ProjectFilter) => void }) {
   const theme = useTheme();
-  const vm = useFilterSheetViewModel(applied);
+  const vm = useFilterSheetViewModel(applied, text);
   const none = vm.resultCount === 0;
 
   return (

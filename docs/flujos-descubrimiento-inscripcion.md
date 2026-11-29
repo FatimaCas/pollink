@@ -16,7 +16,7 @@ Rutas relativas a esas carpetas.
 | Lógica guardar / quitar | `features/projects/ui/viewmodels/user_projects_controller.dart` (`toggleSaveProject`, `isSaved`, `relationOf`) | `useDiscoverViewModel.ts` (`toggleSaved`) |
 | Filtros: modelo | `features/discover/domain/models/project_filter.dart`, `filter_option.dart`, `project_page.dart` | `features/discover/domain/entities/ProjectFilter.ts` |
 | Filtros: regla en memoria | `features/discover/domain/project_filter_index.dart` | `ProjectFilter.ts` (`matchesFilter`) + `data/datasources/DiscoverInMemoryDataSource.ts` |
-| Filtros: UI | **No existe** (el controller tiene `setCareer/setSkill/setOnlyOpen`, sin llamadas) | `presentation/components/FilterBar.tsx`, `FilterSheet.tsx`, `viewmodels/useFilterSheetViewModel.ts` |
+| Filtros: UI | **No existe** (el controller tiene `setCareer/setSkill/setOnlyOpen`, sin llamadas) | En Explorar: `presentation/components/FilterButton.tsx`, `FilterSheet.tsx`, `viewmodels/useFilterSheetViewModel.ts` (Descubrir ya no filtra) |
 | Modo de feed («Para ti») | — | `domain/entities/FeedMode.ts`, `presentation/components/FeedModePicker.tsx` |
 | Contrato repo | `features/discover/domain/repositories/i_discover_repository.dart` | `features/discover/domain/repositories/DiscoverRepository.ts` |
 | Repo remoto | `features/discover/data/roble_discover_repository.dart` | `data/repositories/DiscoverRepositoryImpl.ts` + `data/datasources/DiscoverRemoteDataSource.ts` |
