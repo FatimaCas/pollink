@@ -14,6 +14,7 @@ import { ChipListField } from "../components/ChipListField";
 import { ClosedProjectBanner } from "../components/ClosedProjectBanner";
 import { CloseProjectDialog } from "../components/CloseProjectDialog";
 import { LabelChips } from "../components/LabelChips";
+import { ImagePickerField } from "@/src/features/files/presentation/components/ImagePickerField";
 import { ProjectActionsMenu } from "../components/ProjectActionsMenu";
 import { ProjectStatusLabel } from "../components/ProjectStatusLabel";
 import { useProjectInfoViewModel } from "../viewmodels/useProjectInfoViewModel";
@@ -173,6 +174,14 @@ export default function ProjectInfoScreen() {
 
   const editableInfo = (
     <>
+      <ImagePickerField
+        localUri={vm.newPhoto?.uri ?? null}
+        savedRef={vm.photoRemoved ? null : project.imageUrl}
+        onPick={vm.choosePhoto}
+        onRemove={vm.removePhoto}
+        disabled={vm.saving}
+        testID={ProjectInfoScreen.photoKey}
+      />
       <TextInput
         mode="outlined"
         label="Nombre del proyecto"
@@ -277,6 +286,7 @@ ProjectInfoScreen.assignmentsKey = "projectInfo.assignments";
 ProjectInfoScreen.requestsKey = "projectInfo.requests";
 ProjectInfoScreen.requestsBadgeKey = "projectInfo.requestsBadge";
 ProjectInfoScreen.readOnlyKey = "projectInfo.readOnly";
+ProjectInfoScreen.photoKey = "projectInfo.photo";
 ProjectInfoScreen.titleFieldKey = "projectInfo.titleField";
 ProjectInfoScreen.descriptionFieldKey = "projectInfo.descriptionField";
 ProjectInfoScreen.jobsKey = "projectInfo.jobs";
