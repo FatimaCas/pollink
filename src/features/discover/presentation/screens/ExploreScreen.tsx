@@ -4,9 +4,9 @@ import { Image } from "expo-image";
 import React from "react";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EmptyState } from "@/src/core/components/EmptyState";
+import { TabHeader } from "@/src/core/components/TabHeader";
 import { radius, spacing } from "@/src/theme/tokens";
 import { ProjectCard } from "../components/ProjectCard";
 import { ExploreChip, useExploreViewModel } from "../viewmodels/useExploreViewModel";
@@ -18,7 +18,6 @@ const LOGO = require("../../../../../assets/images/pollink-logo.svg");
 // «Todos», la abeja grande en tenue.
 export default function ExploreScreen() {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const vm = useExploreViewModel();
 
@@ -58,10 +57,9 @@ export default function ExploreScreen() {
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
+    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+      <TabHeader title="Explorar" />
       <View style={styles.header}>
-        <Image source={LOGO} style={styles.smallBee} contentFit="contain" tintColor={theme.colors.primary} />
-        <Text variant="headlineSmall">Explorar</Text>
         <Text variant="bodyLarge">¿Qué quieres hacer hoy?</Text>
         <View style={[styles.search, { borderColor: theme.colors.primary }]}>
           <MaterialCommunityIcons name="magnify" size={22} color={theme.colors.primary} />
@@ -140,13 +138,12 @@ ExploreScreen.retryKey = "explore.retry";
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, gap: 2 },
-  smallBee: { width: 46, height: 37, alignSelf: "center", marginBottom: spacing.md },
+  header: { paddingHorizontal: spacing.gutter },
   search: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    marginTop: spacing.lg,
+    marginTop: spacing.sm,
     paddingHorizontal: spacing.md,
     height: 40,
     borderWidth: 1,

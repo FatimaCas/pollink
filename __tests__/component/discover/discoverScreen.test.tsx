@@ -40,9 +40,11 @@ function setup(repo: Partial<DiscoverRepository>) {
 
 beforeEach(() => mockNavigate.mockClear());
 
-test("muestra las tarjetas, sin saludo, y abre el proyecto al tocar una", async () => {
+test("muestra el logo y las tarjetas, sin saludo, y abre el proyecto al tocar una", async () => {
   setup({ feedPage: async () => ({ projects: [project({ id: "a", title: "Fresitas" })], total: 1 }) });
   expect(await screen.findByText("Fresitas")).toBeTruthy();
+  expect(within(screen.getByTestId("tabHeader")).getByText("Descubrir")).toBeTruthy();
+  expect(screen.getByTestId("tabHeader.logo")).toBeTruthy();
   expect(screen.queryByText(/^Hola/)).toBeNull();
   fireEvent.press(screen.getByTestId("projectCard.a"));
   expect(mockNavigate).toHaveBeenCalledWith("ProjectDetail", { projectId: "a" });

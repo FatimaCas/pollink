@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import React from "react";
 
 import { Container } from "@/src/core/di/container";
@@ -43,6 +43,9 @@ test("en reposo muestra la abeja y no busca; las carreras salen como chips, la d
   const searchPage = jest.fn();
   setup({ searchPage });
   expect(screen.getByTestId(ExploreScreen.idleKey)).toBeTruthy();
+  // La cabecera común: «Explorar» y el logo en la misma fila.
+  expect(within(screen.getByTestId("tabHeader")).getByText("Explorar")).toBeTruthy();
+  expect(screen.getByTestId("tabHeader.logo")).toBeTruthy();
   await screen.findByTestId(`${ExploreScreen.chipKey}.career.moda`);
   const labels = screen.getAllByText(/^(Todos|Destacados|Moda|Diseño)$/).map((n) => n.props.children);
   expect(labels).toEqual(["Todos", "Destacados", "Moda", "Diseño"]);

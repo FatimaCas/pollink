@@ -1,19 +1,17 @@
 import { useNavigation } from "@react-navigation/native";
 import React, { useEffect } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions } from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet } from "react-native";
 import { Button } from "react-native-paper";
 
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { spacing } from "@/src/theme/tokens";
+import { MyProjectCard } from "@/src/features/projects/presentation/components/MyProjectCard";
 import { useSavedProjectsViewModel } from "../viewmodels/useSavedProjectsViewModel";
-import { ProjectCard } from "./ProjectCard";
 
-// El contenido de la pestaña «Guardados» de Proyectos. La pantalla Proyectos
-// (C3) lo monta como tercer segmento, junto a «Mis proyectos» y «Otros proyectos».
+// La sección «Guardados» de «Otros proyectos». Usa la misma tarjeta que el
+// resto de la pestaña Proyectos, con el marcador para quitarlo.
 export function SavedProjectsView() {
   const navigation = useNavigation();
-  // La tarjeta llena el alto que se le da; en esta lista, una parte de la pantalla.
-  const cardHeight = Math.round(useWindowDimensions().height * CARD_SCREEN_FRACTION);
   const vm = useSavedProjectsViewModel();
   const { reload } = vm;
 
@@ -48,12 +46,11 @@ export function SavedProjectsView() {
         <EmptyState icon="bookmark-outline" title="Aún no guardas proyectos" message="Toca el marcador de un proyecto en Descubrir para guardarlo y verlo aquí." />
       }
       renderItem={({ item }) => (
-        <ProjectCard
+        <MyProjectCard
           project={item}
           saved
           onPress={() => navigation.navigate("ProjectDetail", { projectId: item.id })}
           onToggleSaved={() => vm.unsave(item)}
-          style={[styles.card, { height: cardHeight }]}
           testID={`saved.card.${item.id}`}
         />
       )}
@@ -64,11 +61,8 @@ export function SavedProjectsView() {
 SavedProjectsView.loadingKey = "saved.loading";
 SavedProjectsView.retryKey = "saved.retry";
 
-// Qué parte del alto de la pantalla ocupa cada tarjeta en la lista.
-const CARD_SCREEN_FRACTION = 0.6;
-
 const styles = StyleSheet.create({
   center: { marginTop: spacing.xl },
-  list: { flexGrow: 1, paddingTop: spacing.sm, paddingBottom: spacing.xl },
-  card: { marginHorizontal: spacing.gutter, marginBottom: spacing.lg },
+  // Como las listas de Pendientes y Activos.
+  list: { flexGrow: 1, paddingTop: spacing.xs, paddingBottom: spacing.xl },
 });

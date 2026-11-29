@@ -2,8 +2,8 @@ import { useNavigation } from "@react-navigation/native";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { Button, useTheme } from "react-native-paper";
-
 import { EmptyState } from "@/src/core/components/EmptyState";
+import { TabHeader } from "@/src/core/components/TabHeader";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
 import { spacing } from "@/src/theme/tokens";
 import { DiscoverProject } from "../../domain/entities/DiscoverProject";
@@ -14,7 +14,7 @@ import { FilterSheet } from "../components/FilterSheet";
 import { ProjectCard } from "../components/ProjectCard";
 import { useDiscoverViewModel } from "../viewmodels/useDiscoverViewModel";
 
-// La pestaña Descubrir: selector de modo y barra de filtros fijos arriba, y debajo el feed de proyectos como páginas verticales (una tarjeta
+// La pestaña Descubrir: la cabecera común, el selector de modo y barra de filtros fijos arriba, y debajo el feed de proyectos como páginas verticales (una tarjeta
 // por deslizamiento, como en Imker). Cada estado tiene su pantalla: cargando,
 // error con reintento, feed vacío y filtros sin coincidencias.
 export default function DiscoverScreen() {
@@ -105,6 +105,7 @@ function DiscoverFeed() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+      <TabHeader title="Descubrir" />
       <View style={styles.header}>
         <View style={styles.controls}>
           <FeedModePicker mode={vm.mode} onSelect={vm.setMode} />
@@ -136,8 +137,7 @@ DiscoverScreen.feedKey = "discover.feed";
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  // La cabecera de la pestaña ya deja el margen de la barra de estado.
-  header: { paddingHorizontal: spacing.gutter, paddingTop: spacing.md },
+  header: { paddingHorizontal: spacing.gutter },
   controls: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   body: { flex: 1 },
   center: { marginTop: spacing.xl },

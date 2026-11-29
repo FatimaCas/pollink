@@ -1,11 +1,10 @@
 import { useNavigation } from "@react-navigation/native";
 import React, { useEffect } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
-import { Button, IconButton } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Button, IconButton, useTheme } from "react-native-paper";
 
-import { BrandHeader } from "@/src/core/components/BrandHeader";
 import { EmptyState } from "@/src/core/components/EmptyState";
+import { TabHeader } from "@/src/core/components/TabHeader";
 import { AccountPanel } from "@/src/features/auth/presentation/components/AccountPanel";
 import { TrustPill } from "@/src/features/trust/presentation/components/TrustPill";
 import { spacing } from "@/src/theme/tokens";
@@ -17,9 +16,10 @@ import { useMyProfileViewModel } from "../viewmodels/useMyProfileViewModel";
 
 // La pestaña Perfil (B2): tu perfil, la tarjeta «Completa tu perfil» si falta
 // algo y tus proyectos. Sin cuenta (sin sesión o invitado) muestra el panel de
-// `auth` para entrar o guardar la cuenta.
+// `auth` para entrar o guardar la cuenta. La cabecera común va siempre arriba;
+// Ajustes, a su derecha, solo con el perfil cargado.
 export default function ProfileScreen() {
-  const insets = useSafeAreaInsets();
+  const theme = useTheme();
   const navigation = useNavigation();
   const vm = useMyProfileViewModel();
   const { reload } = vm;
@@ -27,12 +27,19 @@ export default function ProfileScreen() {
   // Al volver de editar el perfil se vuelve a leer.
   useEffect(() => navigation.addListener("focus", reload), [navigation, reload]);
 
-  if (vm.needsAccount) return <AccountPanel />;
+  const shell = (body: React.ReactNode, right?: React.ReactNode) => (
+    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+      <TabHeader title="Perfil" right={right} />
+      {body}
+    </View>
+  );
 
-  if (vm.loading && !vm.profile) return <ActivityIndicator style={styles.loading} testID={ProfileScreen.loadingKey} />;
+  if (vm.needsAccount) return shell(<AccountPanel />);
+
+  if (vm.loading && !vm.profile) return shell(<ActivityIndicator style={styles.loading} testID={ProfileScreen.loadingKey} />);
 
   if (!vm.profile) {
-    return (
+    return shell(
       <EmptyState
         icon="alert-circle-outline"
         title="No pudimos cargar tu perfil"
@@ -42,24 +49,24 @@ export default function ProfileScreen() {
             Reintentar
           </Button>
         }
-      />
+      />,
     );
   }
 
   const edit = () => navigation.navigate("EditProfile");
 
-  return (
-    <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top }]} testID={ProfileScreen.scrollKey}>
-      <View>
-        <BrandHeader />
-        <IconButton
-          icon="cog-outline"
-          onPress={() => navigation.navigate("Settings")}
-          accessibilityLabel="Ajustes"
-          style={styles.settings}
-          testID={ProfileScreen.settingsKey}
-        />
-      </View>
+  const settings = (
+    <IconButton
+      icon="cog-outline"
+      onPress={() => navigation.navigate("Settings")}
+      accessibilityLabel="Ajustes"
+      style={styles.settings}
+      testID={ProfileScreen.settingsKey}
+    />
+  );
+
+  return shell(
+    <ScrollView contentContainerStyle={styles.content} testID={ProfileScreen.scrollKey}>
       {vm.incomplete ? <CompleteProfileCard onPress={edit} testID={ProfileScreen.completeKey} /> : null}
       <ProfileView
         profile={vm.profile}
@@ -74,7 +81,8 @@ export default function ProfileScreen() {
       >
         <ProfileProjects userId={vm.profile.userId} emptyText="Todavía no participas en ningún proyecto." onOpenProject={(projectId) => navigation.navigate("ProjectInfo", { projectId })} />
       </ProfileView>
-    </ScrollView>
+    </ScrollView>,
+    settings,
   );
 }
 
@@ -87,7 +95,9 @@ ProfileScreen.editKey = "profile.edit";
 ProfileScreen.trustKey = "profile.trust";
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   loading: { flex: 1 },
-  content: { gap: spacing.lg, paddingBottom: spacing.xl },
-  settings: { position: "absolute", right: spacing.sm, top: 0 },
+  content: { gap: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xl },
+  // El ícono queda alineado con el margen de la pantalla, no con su caja táctil.
+  settings: { marginRight: -spacing.sm },
 });

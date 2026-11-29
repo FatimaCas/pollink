@@ -2,11 +2,10 @@ import { useNavigation } from "@react-navigation/native";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Button, useTheme } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { BrandHeader } from "@/src/core/components/BrandHeader";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { SegmentedTabs } from "@/src/core/components/SegmentedTabs";
+import { TabHeader } from "@/src/core/components/TabHeader";
 import { spacing } from "@/src/theme/tokens";
 import { Project } from "../../domain/entities/Project";
 import { CoCreatedProjectsView } from "../components/CoCreatedProjectsView";
@@ -25,7 +24,6 @@ const SECTIONS: { value: Section; label: string }[] = [
 // invitaciones).
 export default function ProjectsScreen() {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const [section, setSection] = useState<Section>("mine");
   const vm = useMyProjectsViewModel();
@@ -95,8 +93,8 @@ export default function ProjectsScreen() {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
-      <BrandHeader />
+    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+      <TabHeader title="Proyectos" />
       <SegmentedTabs options={SECTIONS} selected={section} onSelect={setSection} style={styles.tabs} testID={ProjectsScreen.tabsKey} />
       {body()}
     </View>

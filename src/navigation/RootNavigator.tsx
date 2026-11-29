@@ -82,6 +82,8 @@ function Tabs() {
         // (31×28 y 49 dp) se quedan cortas.
         tabBarIconStyle: styles.iconBox,
         tabBarStyle: { backgroundColor: theme.colors.surface, height: BAR_HEIGHT + insets.bottom },
+        // Cada pestaña pinta su cabecera (`TabHeader`): nombre, logo y acción en una fila.
+        headerShown: false,
       }}
     >
       <Tab.Screen
@@ -92,10 +94,8 @@ function Tabs() {
       <Tab.Screen
         name="Explore"
         component={ExploreScreen}
-        // Sin encabezado: el Figma (`5:14`) trae el título grande dentro de la pantalla.
         options={{
           title: "Explorar",
-          headerShown: false,
           tabBarAccessibilityLabel: "Explorar",
           tabBarButtonTestID: HomeTabKeys.explore,
           tabBarIcon: icon("magnify"),
