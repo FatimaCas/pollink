@@ -1,51 +1,34 @@
 import React from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { Button, Chip, Text } from "react-native-paper";
+import { StyleSheet, View } from "react-native";
+import { Button, Text, useTheme } from "react-native-paper";
 
 import { spacing } from "@/src/theme/tokens";
-import { activeCount, FilterLabels, ProjectFilter } from "../../domain/entities/ProjectFilter";
+import { activeCount, ProjectFilter } from "../../domain/entities/ProjectFilter";
+import { CONTROL_HEIGHT } from "./FeedModePicker";
 
-// La barra fina bajo el saludo (spec 04 §4.1): el botón «Filtros (n)», los
-// filtros puestos como chips que se quitan con ✕ y, con filtros, el total.
-// Los chips muestran la etiqueta; `labels` la saca de las opciones conocidas.
-export function FilterBar({
-  filter,
-  total,
-  labels,
-  onOpen,
-  onChange,
-}: {
-  filter: ProjectFilter;
-  total: number;
-  labels: FilterLabels;
-  onOpen: () => void;
-  onChange: (next: ProjectFilter) => void;
-}) {
+// La barra junto al selector de modo: el botón «Filtros (n)» y, con filtros,
+// cuántos proyectos los cumplen. Los filtros puestos se ven y se quitan dentro
+// de la hoja que abre el botón.
+export function FilterBar({ filter, total, onOpen }: { filter: ProjectFilter; total: number; onOpen: () => void }) {
+  const theme = useTheme();
   const count = activeCount(filter);
   return (
     <View style={styles.bar}>
-      <Button mode="outlined" compact icon="tune-variant" onPress={onOpen} testID={FilterBar.openKey}>
+      <Button
+        mode={count > 0 ? "contained-tonal" : "outlined"}
+        compact
+        icon="tune-variant"
+        onPress={onOpen}
+        textColor={theme.colors.onSurface}
+        buttonColor={count > 0 ? theme.colors.primaryContainer : undefined}
+        style={count > 0 ? undefined : { borderColor: theme.colors.outlineVariant }}
+        contentStyle={styles.button}
+        testID={FilterBar.openKey}
+      >
         {count > 0 ? `Filtros (${count})` : "Filtros"}
       </Button>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {filter.career ? (
-          <Chip compact onClose={() => onChange({ ...filter, career: null, skill: null })} closeIconAccessibilityLabel="Quitar filtro de carrera" testID="discover.chip.career">
-            {labels.career ?? filter.career}
-          </Chip>
-        ) : null}
-        {filter.skill ? (
-          <Chip compact onClose={() => onChange({ ...filter, skill: null })} closeIconAccessibilityLabel="Quitar filtro de habilidad" testID="discover.chip.skill">
-            {labels.skill ?? filter.skill}
-          </Chip>
-        ) : null}
-        {filter.onlyOpen ? (
-          <Chip compact onClose={() => onChange({ ...filter, onlyOpen: false })} closeIconAccessibilityLabel="Quitar filtro solo abiertos" testID="discover.chip.open">
-            Solo abiertos
-          </Chip>
-        ) : null}
-      </ScrollView>
       {count > 0 ? (
-        <Text variant="labelMedium" testID="discover.total">
+        <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }} testID={FilterBar.totalKey}>
           {total === 1 ? "1 proyecto" : `${total} proyectos`}
         </Text>
       ) : null}
@@ -54,8 +37,9 @@ export function FilterBar({
 }
 
 FilterBar.openKey = "discover.filters.open";
+FilterBar.totalKey = "discover.total";
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.gutter, paddingVertical: spacing.sm },
-  chips: { gap: spacing.xs, alignItems: "center", flexGrow: 1 },
+  bar: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  button: { height: CONTROL_HEIGHT },
 });

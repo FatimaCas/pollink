@@ -65,24 +65,34 @@ test("loadMore pide la siguiente página sin repetir proyectos y para al llegar 
   expect(feedPage).toHaveBeenCalledTimes(2);
 });
 
+test("pageShown pide la siguiente tanda solo a 3 tarjetas del final", async () => {
+  const ids = Array.from({ length: 10 }, (_, i) => project({ id: `p${i}` }));
+  const feedPage = jest
+    .fn()
+    .mockResolvedValueOnce({ projects: ids, total: 12 })
+    .mockResolvedValueOnce({ projects: [project({ id: "p10" }), project({ id: "p11" })], total: 12 });
+  const { result } = setup({ feedPage });
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  // Tarjetas 0 a 6 de 10: aún lejos del final.
+  act(() => result.current.pageShown(6));
+  expect(feedPage).toHaveBeenCalledTimes(1);
+  // Tarjeta 7: quedan 3, se pide la siguiente tanda.
+  await act(async () => {
+    result.current.pageShown(7);
+  });
+  await waitFor(() => expect(result.current.projects).toHaveLength(12));
+  expect(feedPage).toHaveBeenLastCalledWith({ filter: NO_FILTER, limit: 10, offset: 10 });
+});
+
 test("aplicar un filtro recarga desde la primera página y clearFilter lo quita", async () => {
   const feedPage = jest.fn().mockResolvedValue({ projects: [], total: 0 });
   const { result } = setup({ feedPage });
   await waitFor(() => expect(result.current.loading).toBe(false));
-  act(() => result.current.setFilter({ career: "ing", skill: null, onlyOpen: true }, { career: "Ing." }));
-  await waitFor(() => expect(feedPage).toHaveBeenLastCalledWith({ filter: { career: "ing", skill: null, onlyOpen: true }, limit: 10, offset: 0 }));
+  act(() => result.current.setFilter({ careers: ["ing", "bio"], skills: [], onlyOpen: true }));
+  await waitFor(() => expect(feedPage).toHaveBeenLastCalledWith({ filter: { careers: ["ing", "bio"], skills: [], onlyOpen: true }, limit: 10, offset: 0 }));
   expect(result.current.filtered).toBe(true);
-  expect(result.current.labels.career).toBe("Ing.");
   act(() => result.current.clearFilter());
   await waitFor(() => expect(result.current.filtered).toBe(false));
-});
-
-test("quitar un chip conserva la etiqueta de los demás", async () => {
-  const { result } = setup({ feedPage: async () => ({ projects: [], total: 0 }) });
-  await waitFor(() => expect(result.current.loading).toBe(false));
-  act(() => result.current.setFilter({ career: "c", skill: "s", onlyOpen: false }, { career: "Carrera", skill: "Skill" }));
-  act(() => result.current.changeFilter({ career: "c", skill: null, onlyOpen: false }));
-  expect(result.current.labels).toEqual({ career: "Carrera", skill: undefined });
 });
 
 test("guardar marca al instante y deshace si el servidor falla", async () => {

@@ -1,21 +1,22 @@
 import { useNavigation } from "@react-navigation/native";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Button, useTheme } from "react-native-paper";
 
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
 import { spacing } from "@/src/theme/tokens";
+import { DiscoverProject } from "../../domain/entities/DiscoverProject";
 import { FeedModePicker } from "../components/FeedModePicker";
+import { FeedPager } from "../components/FeedPager";
 import { FilterBar } from "../components/FilterBar";
 import { FilterSheet } from "../components/FilterSheet";
 import { ProjectCard } from "../components/ProjectCard";
 import { useDiscoverViewModel } from "../viewmodels/useDiscoverViewModel";
 
-// La pestaña Descubrir: saludo, selector de modo, barra de filtros y el feed
-// paginado de proyectos. Cada estado tiene su pantalla: cargando, error con
-// reintento, feed vacío y filtros sin coincidencias.
+// La pestaña Descubrir: selector de modo y barra de filtros fijos arriba, y debajo el feed de proyectos como páginas verticales (una tarjeta
+// por deslizamiento, como en Imker). Cada estado tiene su pantalla: cargando,
+// error con reintento, feed vacío y filtros sin coincidencias.
 export default function DiscoverScreen() {
   const session = useSession();
   // Con `key`, cambiar de sesión remonta el feed: filtros y modo vuelven al principio.
@@ -24,38 +25,20 @@ export default function DiscoverScreen() {
 
 function DiscoverFeed() {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const session = useSession();
   const vm = useDiscoverViewModel();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const pager = useRef<FlatList<DiscoverProject>>(null);
 
-  const firstName = session.hasAccount || session.guestName ? session.displayName.split(" ")[0] : "";
   const hasProjects = vm.projects.length > 0;
 
-  const header = (
-    <View style={styles.header}>
-      <Text variant="headlineSmall" testID="discover.greeting">
-        {firstName ? `Hola, ${firstName}` : "Hola"}
-      </Text>
-      <Text variant="bodyLarge">¿Qué quieres hacer hoy?</Text>
-      <View style={styles.mode}>
-        <FeedModePicker mode={vm.mode} onSelect={vm.setMode} />
-      </View>
-      {/* Sin datos todavía (o con el feed vacío y sin filtros) no hay nada que filtrar. */}
-      {!vm.loading && !vm.error && (hasProjects || vm.filtered) ? (
-        <FilterBar
-          filter={vm.filter}
-          total={vm.total}
-          labels={vm.labels}
-          onOpen={() => setSheetOpen(true)}
-          onChange={vm.changeFilter}
-        />
-      ) : null}
-    </View>
-  );
+  // Cambiar el modo reordena el feed: se vuelve a la primera tarjeta. Cambiar
+  // un filtro no lo necesita: recarga y el feed se monta de nuevo desde arriba.
+  useEffect(() => {
+    pager.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [vm.mode]);
 
-  let body: React.ReactNode = null;
+  let body: React.ReactNode;
   if (vm.loading) {
     body = <ActivityIndicator style={styles.center} testID={DiscoverScreen.loadingKey} />;
   } else if (vm.error && !hasProjects) {
@@ -85,37 +68,59 @@ function DiscoverFeed() {
       />
     );
   } else if (!hasProjects) {
-    body = <EmptyState icon="beehive-outline" title="No hay proyectos disponibles" message="Cuando alguien publique uno, lo verás aquí." />;
-  }
-
-  return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
-      <FlatList
-        data={vm.loading || vm.error ? [] : vm.projects}
+    body = (
+      <EmptyState
+        icon="beehive-outline"
+        title="No hay proyectos disponibles"
+        message="Cuando alguien publique uno, lo verás aquí."
+        action={
+          <Button mode="outlined" icon="refresh" onPress={vm.retry} textColor={theme.colors.onSurface} testID={DiscoverScreen.reloadKey}>
+            Recargar
+          </Button>
+        }
+      />
+    );
+  } else {
+    body = (
+      <FeedPager
+        listRef={pager}
+        data={vm.projects}
         keyExtractor={(project) => project.id}
-        ListHeaderComponent={header}
-        ListEmptyComponent={body}
-        ListFooterComponent={vm.loadingMore ? <ActivityIndicator style={styles.footer} testID="discover.loadingMore" /> : null}
+        onPageShown={vm.pageShown}
         refreshing={vm.refreshing}
         onRefresh={vm.reload}
-        onEndReached={vm.loadMore}
-        onEndReachedThreshold={0.5}
-        contentContainerStyle={styles.list}
-        renderItem={({ item }) => (
+        testID={DiscoverScreen.feedKey}
+        renderPage={(item) => (
           <ProjectCard
             project={item}
             saved={vm.savedIds.has(item.id)}
             onPress={() => navigation.navigate("ProjectDetail", { projectId: item.id })}
             onToggleSaved={() => vm.toggleSaved(item)}
+            style={styles.card}
           />
         )}
       />
+    );
+  }
+
+  return (
+    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+      <View style={styles.header}>
+        <View style={styles.controls}>
+          <FeedModePicker mode={vm.mode} onSelect={vm.setMode} />
+          {/* Sin datos todavía (o con el feed vacío y sin filtros) no hay nada que filtrar. */}
+          {!vm.loading && !vm.error && (hasProjects || vm.filtered) ? (
+            <FilterBar filter={vm.filter} total={vm.total} onOpen={() => setSheetOpen(true)} />
+          ) : null}
+        </View>
+      </View>
+      <View style={styles.body}>{body}</View>
       <FilterSheet
         visible={sheetOpen}
         applied={vm.filter}
-        onApply={(next, labels) => {
+        onApply={(next) => {
           setSheetOpen(false);
-          vm.setFilter(next, labels);
+          vm.setFilter(next);
         }}
         onDismiss={() => setSheetOpen(false)}
       />
@@ -126,12 +131,15 @@ function DiscoverFeed() {
 DiscoverScreen.loadingKey = "discover.loading";
 DiscoverScreen.retryKey = "discover.retry";
 DiscoverScreen.clearKey = "discover.clear";
+DiscoverScreen.reloadKey = "discover.reload";
+DiscoverScreen.feedKey = "discover.feed";
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  list: { flexGrow: 1, paddingBottom: spacing.xl },
-  header: { paddingHorizontal: spacing.gutter, paddingTop: spacing.lg, paddingBottom: spacing.sm, gap: 2 },
-  mode: { marginTop: spacing.md },
+  // La cabecera de la pestaña ya deja el margen de la barra de estado.
+  header: { paddingHorizontal: spacing.gutter, paddingTop: spacing.md },
+  controls: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  body: { flex: 1 },
   center: { marginTop: spacing.xl },
-  footer: { marginVertical: spacing.lg },
+  card: { flex: 1 },
 });

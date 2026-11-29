@@ -7,10 +7,13 @@ import { messageOf } from "@/src/core/utils/formatters";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
 import { DiscoverProject } from "../../domain/entities/DiscoverProject";
 import { FeedMode, sortForMode } from "../../domain/entities/FeedMode";
-import { activeCount, FilterLabels, NO_FILTER, ProjectFilter } from "../../domain/entities/ProjectFilter";
+import { activeCount, NO_FILTER, ProjectFilter } from "../../domain/entities/ProjectFilter";
 import { DiscoverRepository } from "../../domain/repositories/DiscoverRepository";
 
 export const FEED_PAGE_SIZE = 10;
+
+// A cuántas tarjetas del final se pide la tanda siguiente (como en Imker).
+export const PREFETCH_DISTANCE = 3;
 
 // Estado del feed de Descubrir: la lista paginada, los filtros puestos, el modo
 // («Para ti», «Destacados», «Comunidad») y cuáles proyectos están guardados.
@@ -23,7 +26,6 @@ export function useDiscoverViewModel() {
   const [loaded, setLoaded] = useState<DiscoverProject[]>([]);
   const [total, setTotal] = useState(0);
   const [filter, setFilterState] = useState<ProjectFilter>(NO_FILTER);
-  const [labels, setLabels] = useState<FilterLabels>({});
   const [mode, setMode] = useState<FeedMode>("forYou");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -89,10 +91,9 @@ export function useDiscoverViewModel() {
   }, [repo, userId]);
 
   const setFilter = useCallback(
-    (next: ProjectFilter, nextLabels: FilterLabels = {}) => {
+    (next: ProjectFilter) => {
       filterRef.current = next;
       setFilterState(next);
-      setLabels(nextLabels);
       setLoading(true);
       loadFirst(next);
     },
@@ -100,13 +101,6 @@ export function useDiscoverViewModel() {
   );
 
   const clearFilter = useCallback(() => setFilter(NO_FILTER), [setFilter]);
-
-  // Quitar un chip conserva las etiquetas de los que quedan.
-  const changeFilter = useCallback(
-    (next: ProjectFilter) =>
-      setFilter(next, { career: next.career ? labels.career : undefined, skill: next.skill ? labels.skill : undefined }),
-    [setFilter, labels],
-  );
 
   const reload = useCallback(() => {
     setRefreshing(true);
@@ -136,6 +130,15 @@ export function useDiscoverViewModel() {
       setLoadingMore(false);
     }
   }, [repo, loading, loadingMore, total, snackbar]);
+
+  // El feed avisa qué tarjeta se está viendo: cerca del final se pide la
+  // siguiente tanda, para que no haya que esperar al llegar a la última.
+  const pageShown = useCallback(
+    (index: number) => {
+      if (index >= loadedCount.current - PREFETCH_DISTANCE) loadMore();
+    },
+    [loadMore],
+  );
 
   // Guardar no pide cuenta: a quien no tiene sesión se le abre una de invitado.
   const toggleSaved = useCallback(
@@ -171,12 +174,10 @@ export function useDiscoverViewModel() {
     total,
     filter,
     filtered,
-    labels,
     mode,
     setMode,
     setFilter,
     clearFilter,
-    changeFilter,
     loading,
     loadingMore,
     refreshing,
@@ -184,6 +185,7 @@ export function useDiscoverViewModel() {
     retry,
     reload,
     loadMore,
+    pageShown,
     savedIds,
     toggleSaved,
   };

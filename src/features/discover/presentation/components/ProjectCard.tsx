@@ -1,80 +1,97 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Image } from "expo-image";
 import React from "react";
-import { StyleSheet, View } from "react-native";
-import { Chip, IconButton, ProgressBar, Text, TouchableRipple, useTheme } from "react-native-paper";
+import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
+import { Chip, IconButton, Text, TouchableRipple, useTheme } from "react-native-paper";
 
 import { radius, spacing } from "@/src/theme/tokens";
 import { DiscoverProject } from "../../domain/entities/DiscoverProject";
 
-// La tarjeta de un proyecto en Descubrir (Figma): imagen con el marcador de
-// guardar arriba a la derecha, título, barra de avance con su porcentaje y las
-// carreras como chips. Tocarla abre el proyecto.
+// Cuántas habilidades caben como chips; el resto se resume en «+N».
+const MAX_SKILLS = 4;
+
+// La tarjeta de un proyecto en Descubrir, con la misma información que la de
+// Imker: carreras, imagen con el marcador de guardar, título, descripción y
+// habilidades requeridas (solo los chips, sin rótulo). No lleva «Leer más»: tocar la tarjeta abre el proyecto.
+//
+// Ocupa todo el alto que le dé su contenedor: el texto toma lo que necesita y
+// la imagen el resto, así que quien la monta le fija la altura (una página del
+// feed o un `style` con `height`).
 export function ProjectCard({
   project,
   saved,
   onPress,
   onToggleSaved,
+  style,
   testID = `projectCard.${project.id}`,
 }: {
   project: DiscoverProject;
   saved: boolean;
   onPress: () => void;
   onToggleSaved: () => void;
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
   const theme = useTheme();
-  const closed = project.status === "closed";
+  const ink = { color: theme.colors.onPrimaryContainer };
+  const extraSkills = project.skills.length - MAX_SKILLS;
   return (
     <TouchableRipple
       onPress={onPress}
-      style={[styles.card, { backgroundColor: theme.colors.primaryContainer }]}
+      style={[styles.card, { backgroundColor: theme.colors.primaryContainer }, style]}
+      borderless
       accessibilityRole="button"
       accessibilityLabel={project.title}
       testID={testID}
     >
       <View style={styles.content}>
-        <View style={[styles.image, { backgroundColor: theme.colors.primary }]}>
-          {project.imageUrl ? <Image source={{ uri: project.imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+        <View style={[styles.image, { backgroundColor: theme.colors.surface }]}>
+          {project.imageUrl ? (
+            <Image source={{ uri: project.imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          ) : (
+            // Sin imagen, la mascota sobre blanco: se distingue del fondo de la
+            // tarjeta sin competir con el texto.
+            <View style={styles.placeholder}>
+              <Image source={require("../../../../../assets/images/pollink-logo.svg")} style={styles.mascot} contentFit="contain" />
+            </View>
+          )}
           <IconButton
             icon={saved ? "bookmark" : "bookmark-outline"}
-            size={26}
-            iconColor={theme.colors.onPrimary}
+            size={22}
+            iconColor={theme.colors.onSurface}
+            containerColor={theme.colors.surface}
             onPress={onToggleSaved}
             style={styles.bookmark}
             accessibilityLabel={saved ? "Quitar de guardados" : "Guardar proyecto"}
             testID={`${testID}.save`}
           />
         </View>
-        <Text variant="titleMedium" numberOfLines={1} style={styles.title}>
-          {project.title}
-        </Text>
-        <Text variant="bodyLarge" numberOfLines={2} style={{ color: theme.colors.onSurfaceVariant }}>
-          {project.description}
-        </Text>
-        <View style={styles.progressRow}>
-          <ProgressBar
-            progress={project.progress / 100}
-            color={theme.colors.primary}
-            style={[styles.progress, { backgroundColor: theme.colors.surface }]}
-            testID={`${testID}.progress`}
-          />
-          <Text variant="labelSmall" testID={`${testID}.percent`}>
-            {Math.round(project.progress)}%
+
+        <View style={styles.text}>
+          {project.jobs.length > 0 ? (
+            <Text variant="labelMedium" numberOfLines={1} style={[styles.jobs, styles.soft, ink]} testID={`${testID}.jobs`}>
+              {project.jobs.join(" · ")}
+            </Text>
+          ) : null}
+          <Text variant="titleLarge" numberOfLines={2} style={ink} testID={`${testID}.title`}>
+            {project.title}
           </Text>
-        </View>
-        <View style={styles.chips}>
-          {closed ? (
-            <View style={styles.closed} testID={`${testID}.closed`}>
-              <MaterialCommunityIcons name="lock-outline" size={14} color={theme.colors.onSurface} />
-              <Text variant="labelSmall">Cerrado</Text>
+          <Text variant="bodyMedium" numberOfLines={4} style={[styles.softer, ink]} testID={`${testID}.description`}>
+            {project.description}
+          </Text>
+          {project.skills.length > 0 ? (
+            <View style={styles.chips} testID={`${testID}.skills`}>
+                {project.skills.slice(0, MAX_SKILLS).map((skill) => (
+                  <Chip key={skill} compact style={{ backgroundColor: theme.colors.surface }}>
+                    {skill}
+                  </Chip>
+                ))}
+                {extraSkills > 0 ? (
+                  <Chip compact style={{ backgroundColor: theme.colors.surface }}>
+                    {`+${extraSkills}`}
+                  </Chip>
+                ) : null}
             </View>
           ) : null}
-          {project.jobs.slice(0, 3).map((job) => (
-            <Chip key={job} compact style={{ backgroundColor: theme.colors.primary }} textStyle={{ color: theme.colors.onPrimary }}>
-              {job}
-            </Chip>
-          ))}
         </View>
       </View>
     </TouchableRipple>
@@ -82,13 +99,17 @@ export function ProjectCard({
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.md * 2, marginHorizontal: spacing.gutter, marginBottom: spacing.lg, overflow: "hidden" },
-  content: { padding: spacing.md, gap: spacing.xs },
-  image: { height: 110, borderRadius: radius.md, overflow: "hidden", alignItems: "flex-end" },
-  bookmark: { margin: 0 },
-  title: { marginTop: spacing.xs },
-  progressRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  progress: { flex: 1, height: 12, borderRadius: radius.sm },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, alignItems: "center" },
-  closed: { flexDirection: "row", alignItems: "center", gap: 2 },
+  card: { borderRadius: radius.md * 2, overflow: "hidden" },
+  content: { flex: 1, padding: spacing.md, gap: spacing.md },
+  image: { flex: 1, minHeight: 96, borderRadius: radius.md + spacing.xs, overflow: "hidden" },
+  placeholder: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
+  mascot: { width: 88, height: 88 },
+  bookmark: { position: "absolute", top: 0, right: 0, margin: spacing.sm },
+  text: { gap: spacing.xs, paddingHorizontal: spacing.xs },
+  jobs: { textTransform: "uppercase", letterSpacing: 0.8 },
+  // El gris del tema no se lee sobre amarillo: el texto secundario es el mismo
+  // negro con menos opacidad.
+  soft: { opacity: 0.7 },
+  softer: { opacity: 0.85 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: spacing.xs },
 });

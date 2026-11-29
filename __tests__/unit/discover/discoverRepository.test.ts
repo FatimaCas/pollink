@@ -14,8 +14,8 @@ const repo = (source: Partial<DiscoverDataSource>) => new DiscoverRepositoryImpl
 describe("feedPage", () => {
   test("convierte filas en proyectos y lee el total de la primera fila", async () => {
     const queryFeed = jest.fn().mockResolvedValue([row(), row({ _id: "p2", status: "closed", progress: 250 })]);
-    const page = await repo({ queryFeed }).feedPage({ filter: { career: "ing", skill: null, onlyOpen: true }, limit: 10, offset: 20 });
-    expect(queryFeed).toHaveBeenCalledWith({ career: "ing", skill: "", onlyOpen: true, limit: 10, offset: 20 });
+    const page = await repo({ queryFeed }).feedPage({ filter: { careers: ["ing", "bio"], skills: [], onlyOpen: true }, limit: 10, offset: 20 });
+    expect(queryFeed).toHaveBeenCalledWith({ careers: ["ing", "bio"], skills: [], onlyOpen: true, limit: 10, offset: 20 });
     expect(page.total).toBe(7);
     expect(page.projects[0]).toMatchObject({ id: "p1", jobs: ["Gastronomía"], skills: ["Postres"], memberCount: 2, imageUrl: null, progress: 60 });
     // Un avance fuera de rango se recorta; un estado desconocido o cerrado se respeta.
@@ -42,8 +42,8 @@ test("filterOptions separa carreras y habilidades y las ordena por clave", async
     { kind: "career", key: "ing sistemas", label: "Ing. Sistemas", project_count: 3 },
     { kind: "career", key: "biologia", label: "Biología", project_count: 1 },
   ]);
-  const options = await repo({ queryFilterOptions }).filterOptions({ career: null, onlyOpen: false });
-  expect(queryFilterOptions).toHaveBeenCalledWith({ career: "", onlyOpen: false });
+  const options = await repo({ queryFilterOptions }).filterOptions({ careers: ["a", "b"], onlyOpen: false });
+  expect(queryFilterOptions).toHaveBeenCalledWith({ careers: ["a", "b"], onlyOpen: false });
   expect(options.careers.map((o) => o.key)).toEqual(["biologia", "ing sistemas"]);
   expect(options.skills).toEqual([{ key: "python", label: "Python", count: 2 }]);
 });

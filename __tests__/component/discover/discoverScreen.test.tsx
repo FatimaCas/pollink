@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import React from "react";
+import { Modal } from "react-native";
 
 import { Container } from "@/src/core/di/container";
 import { TOKENS } from "@/src/core/di/tokens";
@@ -39,13 +40,54 @@ function setup(repo: Partial<DiscoverRepository>) {
 
 beforeEach(() => mockNavigate.mockClear());
 
-test("muestra el saludo, las tarjetas y abre el proyecto al tocar una", async () => {
+test("muestra las tarjetas, sin saludo, y abre el proyecto al tocar una", async () => {
   setup({ feedPage: async () => ({ projects: [project({ id: "a", title: "Fresitas" })], total: 1 }) });
   expect(await screen.findByText("Fresitas")).toBeTruthy();
-  expect(screen.getByTestId("discover.greeting").props.children).toBe("Hola, Laura");
-  expect(screen.getByTestId("projectCard.a.percent").props.children).toEqual([60, "%"]);
+  expect(screen.queryByText(/^Hola/)).toBeNull();
   fireEvent.press(screen.getByTestId("projectCard.a"));
   expect(mockNavigate).toHaveBeenCalledWith("ProjectDetail", { projectId: "a" });
+});
+
+test("la tarjeta lleva la información de la de Imker: carreras, título, habilidades y descripción", async () => {
+  const p = project({
+    id: "a",
+    title: "Fresitas",
+    jobs: ["Gastronomía", "Administración"],
+    skills: ["Postres", "Costos"],
+    description: "Restaurante de fresas con crema",
+  });
+  setup({ feedPage: async () => ({ projects: [p], total: 1 }) });
+  await screen.findByText("Fresitas");
+  expect(screen.getByTestId("projectCard.a.jobs")).toHaveTextContent("Gastronomía · Administración");
+  // Solo las etiquetas, sin el rótulo «Habilidades requeridas».
+  expect(screen.getByTestId("projectCard.a.skills")).toHaveTextContent("PostresCostos");
+  expect(screen.queryByText("Habilidades requeridas")).toBeNull();
+  expect(screen.getByTestId("projectCard.a.description")).toHaveTextContent("Restaurante de fresas con crema");
+  // Sin «Leer más»: la tarjeta entera abre el proyecto.
+  expect(screen.queryByText("Leer más")).toBeNull();
+});
+
+test("el feed pagina: cada página ocupa el 92 % del alto y cerca del final pide más", async () => {
+  const first = Array.from({ length: 10 }, (_, i) => project({ id: `p${i}`, title: `Proyecto ${i}` }));
+  const feedPage = jest
+    .fn()
+    .mockResolvedValueOnce({ projects: first, total: 11 })
+    .mockResolvedValueOnce({ projects: [project({ id: "p10", title: "Proyecto 10" })], total: 11 });
+  setup({ feedPage });
+  await screen.findByText("Proyecto 0");
+  // El paginador mide su alto y ajusta el salto entre páginas.
+  fireEvent(screen.getByTestId(`${DiscoverScreen.feedKey}.viewport`), "layout", { nativeEvent: { layout: { height: 500 } } });
+  const feed = screen.getByTestId(DiscoverScreen.feedKey);
+  expect(feed.props.snapToInterval).toBe(460);
+  fireEvent(feed, "viewableItemsChanged", { viewableItems: [{ index: 7, isViewable: true }], changed: [] });
+  await waitFor(() => expect(feedPage).toHaveBeenLastCalledWith({ filter: expect.anything(), limit: 10, offset: 10 }));
+});
+
+test("el feed vacío ofrece recargar", async () => {
+  const feedPage = jest.fn().mockResolvedValueOnce({ projects: [], total: 0 }).mockResolvedValue({ projects: [project({ title: "Fresitas" })], total: 1 });
+  setup({ feedPage });
+  fireEvent.press(await screen.findByTestId(DiscoverScreen.reloadKey));
+  expect(await screen.findByText("Fresitas")).toBeTruthy();
 });
 
 test("el marcador guarda el proyecto", async () => {
@@ -79,7 +121,7 @@ test("si falla la carga ofrece reintentar y se recupera", async () => {
   expect(await screen.findByText("Fresitas")).toBeTruthy();
 });
 
-test("filtrar: la hoja muestra cuántos proyectos dará, se aplica y salen los chips", async () => {
+test("filtrar: la hoja muestra cuántos proyectos dará; la barra solo dice cuántos filtros hay", async () => {
   const feedPage = jest.fn(async ({ filter }) =>
     filter.onlyOpen ? { projects: [project({ title: "Fresitas abierto" })], total: 1 } : { projects: [project({ title: "Todos" })], total: 5 },
   );
@@ -91,23 +133,57 @@ test("filtrar: la hoja muestra cuántos proyectos dará, se aplica y salen los c
   await waitFor(() => expect(screen.getByText("Ver 1 proyecto")).toBeTruthy());
   fireEvent.press(screen.getByTestId(FilterSheet.applyKey));
   expect(await screen.findByText("Fresitas abierto")).toBeTruthy();
-  expect(screen.getByTestId("discover.chip.open")).toBeTruthy();
-  expect(screen.getByTestId("discover.total").props.children).toBe("1 proyecto");
+  expect(screen.getByText("Filtros (1)")).toBeTruthy();
+  expect(screen.getByTestId(FilterBar.totalKey).props.children).toBe("1 proyecto");
+  // Los filtros puestos ya no se listan en la barra, sino en la hoja.
+  expect(screen.queryByText("Solo abiertos")).toBeNull();
 });
 
-test("quitar el chip vuelve al feed completo", async () => {
-  const feedPage = jest.fn(async ({ filter }) =>
-    filter.onlyOpen ? { projects: [project({ title: "Fresitas abierto" })], total: 1 } : { projects: [project({ title: "Todos" })], total: 5 },
-  );
-  setup({ feedPage });
+const twoCareers = {
+  careers: [
+    { key: "gastronomia", label: "Gastronomía", count: 2 },
+    { key: "biologia", label: "Biología", count: 1 },
+  ],
+  skills: [{ key: "postres", label: "Postres", count: 1 }],
+};
+
+test("se eligen varias carreras y los filtros activos se ven dentro de la hoja", async () => {
+  const feedPage = jest.fn(async () => ({ projects: [project({ title: "Todos" })], total: 5 }));
+  setup({ feedPage, filterOptions: async () => twoCareers });
   await screen.findByText("Todos");
   fireEvent.press(screen.getByTestId(FilterBar.openKey));
-  fireEvent(await screen.findByTestId(FilterSheet.openOnlyKey), "valueChange", true);
-  await waitFor(() => expect(screen.getByText("Ver 1 proyecto")).toBeTruthy());
+  fireEvent.press(await screen.findByTestId(`${FilterSheet.careerKey}.gastronomia`));
+  fireEvent.press(screen.getByTestId(`${FilterSheet.careerKey}.biologia`));
+  // La lista de activos está en el `Modal` de la hoja.
+  const sheet = within(screen.UNSAFE_getByType(Modal));
+  expect(await sheet.findByText("2 filtros activos")).toBeTruthy();
+  expect(sheet.getByTestId(`${FilterSheet.activeKey}.career.gastronomia`)).toBeTruthy();
+  expect(sheet.getByTestId(`${FilterSheet.activeKey}.career.biologia`)).toBeTruthy();
   fireEvent.press(screen.getByTestId(FilterSheet.applyKey));
-  await screen.findByText("Fresitas abierto");
-  fireEvent.press(screen.getByLabelText("Quitar filtro solo abiertos"));
-  expect(await screen.findByText("Todos")).toBeTruthy();
+  await waitFor(() =>
+    expect(feedPage).toHaveBeenLastCalledWith({ filter: { careers: ["gastronomia", "biologia"], skills: [], onlyOpen: false }, limit: 10, offset: 0 }),
+  );
+  expect(await screen.findByText("Filtros (2)")).toBeTruthy();
+});
+
+test("quitar un filtro activo deja los demás", async () => {
+  const feedPage = jest.fn(async () => ({ projects: [project({ title: "Todos" })], total: 5 }));
+  setup({ feedPage, filterOptions: async () => twoCareers });
+  await screen.findByText("Todos");
+  fireEvent.press(screen.getByTestId(FilterBar.openKey));
+  fireEvent.press(await screen.findByTestId(`${FilterSheet.careerKey}.gastronomia`));
+  fireEvent.press(screen.getByTestId(`${FilterSheet.careerKey}.biologia`));
+  fireEvent(screen.getByTestId(FilterSheet.openOnlyKey), "valueChange", true);
+  expect(await screen.findByText("3 filtros activos")).toBeTruthy();
+  fireEvent.press(screen.getByLabelText("Quitar filtro Gastronomía"));
+  expect(await screen.findByText("2 filtros activos")).toBeTruthy();
+  expect(screen.queryByTestId(`${FilterSheet.activeKey}.career.gastronomia`)).toBeNull();
+  expect(screen.getByTestId(`${FilterSheet.activeKey}.career.biologia`)).toBeTruthy();
+  expect(screen.getByTestId(`${FilterSheet.activeKey}.open.open`)).toBeTruthy();
+  fireEvent.press(screen.getByTestId(FilterSheet.applyKey));
+  await waitFor(() =>
+    expect(feedPage).toHaveBeenLastCalledWith({ filter: { careers: ["biologia"], skills: [], onlyOpen: true }, limit: 10, offset: 0 }),
+  );
 });
 
 test("sin coincidencias ofrece «Limpiar filtros» y vuelve al feed completo", async () => {

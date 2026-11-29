@@ -1,11 +1,12 @@
 -- Consulta guardada `opciones_filtros_proyectos`. Se crea en Roble con este SQL y la app la llama
 -- por nombre con `executeQueryByName`. Viene de Imker (docs/db/saved_queries.sql).
 --
--- opciones_filtros_proyectos ($1 = carrera elegida, $2 = solo abiertos)
+-- opciones_filtros_proyectos ($1 = carreras elegidas, separadas por comas; $2 = solo abiertos)
 --   Usada por: selectores de la hoja de filtros de Descubrir.
 --   Una fila por opción: kind ('career' | 'skill'), key (normalizada), label (variante
 --   más frecuente; en empate la primera alfabéticamente) y project_count.
---   Las carreras no dependen de la habilidad elegida; las habilidades sí de la carrera.
+--   Las carreras no dependen de las habilidades elegidas; las habilidades son las de
+--   los proyectos con alguna de las carreras elegidas ('' = todas).
 --   La normalización debe coincidir con normalizeLabel (src/core/utils).
 WITH base AS (
   SELECT p._id, p.jobs, p.skills FROM project p
@@ -28,7 +29,7 @@ s AS (
         translate(lower(x), 'áéíóúüñàèìòù', 'aeiouunaeiou'),
         '[.,/-]', ' ', 'g'), '\s+', ' ', 'g'))) AS n(key)
   WHERE n.key <> ''
-    AND ($1::text = '' OR b._id IN (SELECT _id FROM c WHERE key = $1::text))
+    AND ($1::text = '' OR b._id IN (SELECT _id FROM c WHERE key = ANY (string_to_array($1::text, ','))))
 ),
 u AS (SELECT * FROM c UNION ALL SELECT * FROM s),
 variants AS (SELECT kind, key, label, COUNT(*) AS n FROM u GROUP BY kind, key, label),

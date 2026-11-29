@@ -81,7 +81,7 @@ export default function RootNavigator() {
       <Stack.Screen name="Register" component={RegisterScreen} options={{ title: "Crear cuenta" }} />
 
       {/* A · discover y requests */}
-      <Stack.Screen name="ApplicationSent" component={ApplicationSentScreen} options={{ title: "Solicitud enviada" }} />
+      <Stack.Screen name="ApplicationSent" component={ApplicationSentScreen} options={{ title: "" }} />
       <Stack.Screen name="CollaborationRequests" component={CollaborationRequestsScreen} options={{ title: "Solicitudes" }} />
       <Stack.Screen name="ApplicantDetail" component={ApplicantDetailScreen} options={{ title: "Solicitud" }} />
       <Stack.Screen name="RequestDecision" component={RequestDecisionScreen} options={{ title: "" }} />

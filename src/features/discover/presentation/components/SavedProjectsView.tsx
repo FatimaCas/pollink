@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import React, { useEffect } from "react";
-import { ActivityIndicator, FlatList, StyleSheet } from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions } from "react-native";
 import { Button } from "react-native-paper";
 
 import { EmptyState } from "@/src/core/components/EmptyState";
@@ -12,6 +12,8 @@ import { ProjectCard } from "./ProjectCard";
 // (C3) lo monta como tercer segmento, junto a «Mis proyectos» y «Otros proyectos».
 export function SavedProjectsView() {
   const navigation = useNavigation();
+  // La tarjeta llena el alto que se le da; en esta lista, una parte de la pantalla.
+  const cardHeight = Math.round(useWindowDimensions().height * CARD_SCREEN_FRACTION);
   const vm = useSavedProjectsViewModel();
   const { reload } = vm;
 
@@ -51,6 +53,7 @@ export function SavedProjectsView() {
           saved
           onPress={() => navigation.navigate("ProjectDetail", { projectId: item.id })}
           onToggleSaved={() => vm.unsave(item)}
+          style={[styles.card, { height: cardHeight }]}
           testID={`saved.card.${item.id}`}
         />
       )}
@@ -61,7 +64,11 @@ export function SavedProjectsView() {
 SavedProjectsView.loadingKey = "saved.loading";
 SavedProjectsView.retryKey = "saved.retry";
 
+// Qué parte del alto de la pantalla ocupa cada tarjeta en la lista.
+const CARD_SCREEN_FRACTION = 0.6;
+
 const styles = StyleSheet.create({
   center: { marginTop: spacing.xl },
   list: { flexGrow: 1, paddingTop: spacing.sm, paddingBottom: spacing.xl },
+  card: { marginHorizontal: spacing.gutter, marginBottom: spacing.lg },
 });
