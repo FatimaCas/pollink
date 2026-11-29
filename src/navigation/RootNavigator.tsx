@@ -29,7 +29,6 @@ import ApplicantDetailScreen from "../features/requests/presentation/screens/App
 import CollaborationRequestsScreen from "../features/requests/presentation/screens/CollaborationRequestsScreen";
 import RequestDecisionScreen from "../features/requests/presentation/screens/RequestDecisionScreen";
 import TaskDetailScreen from "../features/tasks/presentation/screens/TaskDetailScreen";
-import TrustIndicatorsScreen from "../features/trust/presentation/screens/TrustIndicatorsScreen";
 import { RootStackParamList, TabParamList } from "./types";
 
 // El navegador está completo: cada ruta de `types.ts` ya tiene su pantalla. Para
@@ -160,7 +159,6 @@ export default function RootNavigator() {
       <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: "Ajustes" }} />
       <Stack.Screen name="PersonProfile" component={PersonProfileScreen} options={{ title: "" }} />
       <Stack.Screen name="CollaborationHistory" component={CollaborationHistoryScreen} options={{ title: "Historial de colaboración" }} />
-      <Stack.Screen name="TrustIndicators" component={TrustIndicatorsScreen} options={{ title: "Indicadores de confianza" }} />
 
       {/* C · projects e invitations */}
       <Stack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={{ title: "" }} />

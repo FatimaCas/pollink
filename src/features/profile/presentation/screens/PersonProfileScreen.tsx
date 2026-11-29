@@ -10,15 +10,17 @@ import { useSession } from "@/src/features/auth/presentation/context/SessionCont
 import { RemoveMemberAction } from "@/src/features/members/presentation/components/RemoveMemberAction";
 import { RootStackParamList } from "@/src/navigation/types";
 import { TrustPill } from "@/src/features/trust/presentation/components/TrustPill";
+import { TrustSection } from "@/src/features/trust/presentation/components/TrustSection";
+import { useTrustMetrics } from "@/src/features/trust/presentation/hooks/useTrustMetrics";
 import { spacing } from "@/src/theme/tokens";
 import { ProfileProjects } from "../components/ProfileProjects";
 import { ProfileView } from "../components/ProfileView";
 import { usePersonProfileViewModel } from "../viewmodels/usePersonProfileViewModel";
 
 // El perfil de otra persona (B7), de solo lectura: quién es y en qué anda, con
-// un acceso a su historial de colaboración. Sus indicadores de confianza solo
-// se muestran cuando se llega desde un proyecto (`projectId`: son miembros del
-// mismo). Quien decide sobre una solicitud los ve en la ficha del aplicante.
+// un acceso a su historial de colaboración. Sus indicadores de confianza (la
+// pastilla y la sección bajo «Sobre mí») solo se muestran cuando se llega desde
+// un proyecto (`projectId`: son miembros del mismo). Quien decide sobre una solicitud los ve en la ficha del aplicante.
 export default function PersonProfileScreen() {
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<RootStackParamList, "PersonProfile">>();
@@ -28,6 +30,8 @@ export default function PersonProfileScreen() {
   const isFollowing = follow.isFollowing(params.userId);
   const followers = useFollowersCount(params.userId, follow.settled);
   const isMe = currentUser()?.userId === params.userId;
+  // Sin `projectId` no se muestran, así que tampoco se consultan.
+  const trust = useTrustMetrics(params.projectId ? params.userId : "");
 
   if (vm.loading && !vm.profile) return <ActivityIndicator style={styles.loading} testID={PersonProfileScreen.loadingKey} />;
 
@@ -56,7 +60,7 @@ export default function PersonProfileScreen() {
           params.projectId || !isMe ? (
             <>
               {params.projectId ? (
-                <TrustPill userId={userId} onPress={() => navigation.navigate("TrustIndicators", { userId })} testID={PersonProfileScreen.trustKey} />
+                <TrustPill score={trust.metrics?.commitment ?? null} testID={PersonProfileScreen.trustKey} />
               ) : null}
               {isMe ? null : (
                 <Button
@@ -69,6 +73,11 @@ export default function PersonProfileScreen() {
                 </Button>
               )}
             </>
+          ) : undefined
+        }
+        afterBio={
+          params.projectId ? (
+            <TrustSection metrics={trust.metrics} loading={trust.loading} error={trust.error} onRetry={trust.reload} own={isMe} />
           ) : undefined
         }
       >

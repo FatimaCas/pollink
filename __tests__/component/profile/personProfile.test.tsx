@@ -110,13 +110,17 @@ describe("PersonProfileScreen", () => {
     setup();
     await screen.findByTestId(ProfileView.nameKey);
     expect(screen.queryByTestId(PersonProfileScreen.trustKey)).toBeNull();
+    expect(screen.queryByTestId("trustSection")).toBeNull();
   });
 
-  test("desde un proyecto muestra la confianza y abre su detalle", async () => {
+  test("desde un proyecto muestra la confianza en el mismo perfil", async () => {
     mockParams = { userId: "u9", projectId: "p1" };
     setup();
-    fireEvent.press(await screen.findByTestId(PersonProfileScreen.trustKey));
-    expect(mockNavigate).toHaveBeenCalledWith("TrustIndicators", { userId: "u9" });
+    expect(await screen.findByTestId(PersonProfileScreen.trustKey)).toBeTruthy();
+    expect(await screen.findByTestId("trustSection")).toBeTruthy();
+    expect(screen.getByText("Aparecen cuando colabora en un proyecto.")).toBeTruthy();
+    fireEvent.press(screen.getByTestId(PersonProfileScreen.trustKey));
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   describe("quitar del proyecto", () => {

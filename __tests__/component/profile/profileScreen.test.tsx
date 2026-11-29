@@ -8,7 +8,8 @@ import { ProfileRepository } from "@/src/features/profile/domain/repositories/Pr
 import { ProfileProjects } from "@/src/features/profile/presentation/components/ProfileProjects";
 import { ProfileView } from "@/src/features/profile/presentation/components/ProfileView";
 import ProfileScreen from "@/src/features/profile/presentation/screens/ProfileScreen";
-import { NO_TRUST } from "@/src/features/trust/domain/entities/TrustMetrics";
+import { TrustSection } from "@/src/features/trust/presentation/components/TrustSection";
+import { NO_TRUST, TrustMetrics } from "@/src/features/trust/domain/entities/TrustMetrics";
 import { TrustRepository } from "@/src/features/trust/domain/repositories/TrustRepository";
 import { ProjectRepository } from "@/src/features/projects/domain/repositories/ProjectRepository";
 import { fake } from "../../support/fake";
@@ -29,11 +30,16 @@ jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ navigate: mockNavigate, addListener: () => () => {}, setOptions: () => {} }),
 }));
 
-function setup({ me = profile(), projects = [] as ReturnType<typeof ownProject>[], getMyProfile }: { me?: ReturnType<typeof profile>; projects?: ReturnType<typeof ownProject>[]; getMyProfile?: ProfileRepository["getMyProfile"] } = {}) {
+function setup({
+  me = profile(),
+  projects = [] as ReturnType<typeof ownProject>[],
+  getMyProfile,
+  trust = NO_TRUST,
+}: { me?: ReturnType<typeof profile>; projects?: ReturnType<typeof ownProject>[]; getMyProfile?: ProfileRepository["getMyProfile"]; trust?: TrustMetrics } = {}) {
   const c = new Container()
     .register(TOKENS.ProfileRepo, fake<ProfileRepository>({ ensureMyProfile: async () => {}, getMyProfile: getMyProfile ?? (async () => me) }, "ProfileRepo"))
     .register(TOKENS.ProjectRepo, fake<ProjectRepository>({ getProjectsOfPerson: async () => projects }, "ProjectRepo"))
-    .register(TOKENS.TrustRepo, fake<TrustRepository>({ getTrustMetricsOf: async () => NO_TRUST }, "TrustRepo"));
+    .register(TOKENS.TrustRepo, fake<TrustRepository>({ getTrustMetricsOf: async () => trust }, "TrustRepo"));
   return renderScreen(ProfileScreen, c);
 }
 
@@ -132,8 +138,22 @@ describe("proyectos", () => {
   });
 });
 
-test("la pastilla de confianza abre el detalle de los indicadores", async () => {
-  setup();
-  fireEvent.press(await screen.findByTestId(ProfileScreen.trustKey));
-  expect(mockNavigate).toHaveBeenCalledWith("TrustIndicators", { userId: "u2" });
+describe("confianza", () => {
+  const FULL: TrustMetrics = { commitment: 80, onTime: 90, fulfillment: 70, completedProjects: 80, hasHistory: true };
+
+  test("los indicadores se ven en el mismo perfil, sin ir a otra pantalla", async () => {
+    setup({ trust: FULL });
+    expect(await screen.findByText("80% Confianza")).toBeTruthy();
+    expect(screen.getByTestId("trustIndicators.commitment.value")).toHaveTextContent("80%");
+    expect(screen.getByTestId("trustIndicators.fulfillment.value")).toHaveTextContent("70%");
+    fireEvent.press(screen.getByTestId(ProfileScreen.trustKey));
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  test("sin historial lo dice en la sección, en segunda persona", async () => {
+    setup();
+    expect(await screen.findByTestId(TrustSection.emptyKey)).toBeTruthy();
+    expect(screen.getByText("Aparecen cuando colabores en un proyecto.")).toBeTruthy();
+    expect(screen.getByText("— Confianza")).toBeTruthy();
+  });
 });
