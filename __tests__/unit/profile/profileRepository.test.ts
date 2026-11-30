@@ -99,15 +99,15 @@ describe("updateMyProfile", () => {
   });
 });
 
-describe("getNamesOf", () => {
-  test("devuelve los nombres de quienes tienen fila y omite al resto", async () => {
+describe("getPeopleOf", () => {
+  test("devuelve nombre y foto de quienes tienen fila y omite al resto", async () => {
     const { repo, rows } = setup();
-    rows().push({ _id: "1", _owner: "u_ana", name: "Ana" }, { _id: "2", _owner: "u_beto", name: " Beto " }, { _id: "3", _owner: "u_x", name: "" });
-    expect(await repo.getNamesOf(["u_ana", "u_beto", "u_x", "u_nadie", "u_ana", ""])).toEqual({ u_ana: "Ana", u_beto: "Beto" });
+    rows().push({ _id: "1", _owner: "u_ana", name: "Ana", profilePicture: "f1" }, { _id: "2", _owner: "u_beto", name: " Beto ", profilePicture: "" }, { _id: "3", _owner: "u_x", name: "" });
+    expect(await repo.getPeopleOf(["u_ana", "u_beto", "u_x", "u_nadie", "u_ana", ""])).toEqual({ u_ana: { name: "Ana", photo: "f1" }, u_beto: { name: "Beto", photo: null } });
   });
 
   test("lista vacía no consulta nada", async () => {
     const { repo } = setup();
-    expect(await repo.getNamesOf([])).toEqual({});
+    expect(await repo.getPeopleOf([])).toEqual({});
   });
 });

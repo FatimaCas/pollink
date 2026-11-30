@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { Chip, Text, useTheme } from "react-native-paper";
 
 import { spacing } from "@/src/theme/tokens";
-import { ProfileAvatar } from "./ProfileAvatar";
+import { PersonAvatar } from "@/src/core/components/PersonAvatar";
 import { UserProfile } from "../../domain/entities/UserProfile";
 
 // El perfil de una persona, tal como lo dibuja el Figma: foto (iniciales) con
@@ -40,7 +40,7 @@ export function ProfileView({
   return (
     <View style={styles.root} testID="profileView">
       <View style={styles.header}>
-        <ProfileAvatar name={shownName} photo={profile.photo} />
+        <PersonAvatar name={shownName} photo={profile.photo} />
         <View style={styles.identity}>
           <Text variant="headlineSmall" style={styles.name} testID={ProfileView.nameKey}>
             {shownName}

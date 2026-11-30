@@ -2,10 +2,10 @@ import { useEffect, useReducer } from "react";
 
 import { usePeopleDirectory } from "@/src/features/profile/presentation/hooks/usePeopleDirectory";
 
-// Los nombres de una lista de personas, del directorio de B. Precarga todos de
-// una vez y vuelve a pintar cuando llegan; mientras tanto `nameOf` da `null`.
+// Nombre y foto de una lista de personas, del directorio de B. Precarga todos
+// de una vez y vuelve a pintar cuando llegan; mientras tanto dan `null`.
 // Para un solo nombre basta `usePersonName`.
-export function usePeopleNames(userIds: readonly string[]): (userId: string) => string | null {
+export function usePeople(userIds: readonly string[]) {
   const directory = usePeopleDirectory();
   const [, rerender] = useReducer((n: number) => n + 1, 0);
 
@@ -16,5 +16,13 @@ export function usePeopleNames(userIds: readonly string[]): (userId: string) => 
     if (key) void directory.preload(key.split(","));
   }, [directory, key]);
 
-  return (userId) => directory.nameOf(userId);
+  return {
+    nameOf: (userId: string) => directory.nameOf(userId),
+    photoOf: (userId: string) => directory.photoOf(userId),
+  };
+}
+
+// Solo los nombres.
+export function usePeopleNames(userIds: readonly string[]): (userId: string) => string | null {
+  return usePeople(userIds).nameOf;
 }

@@ -4,6 +4,7 @@ import React from "react";
 
 import { Container } from "@/src/core/di/container";
 import { TOKENS } from "@/src/core/di/tokens";
+import { FileRepository } from "@/src/features/files/domain/repositories/FileRepository";
 import { MembersRepository } from "@/src/features/members/domain/repositories/MembersRepository";
 import { ProfileRepository } from "@/src/features/profile/domain/repositories/ProfileRepository";
 import { ProjectTask } from "@/src/features/tasks/domain/entities/ProjectTask";
@@ -47,7 +48,8 @@ const task = (over: Partial<ProjectTask>): ProjectTask => ({
 function setup(tasks: Partial<TaskRepository>, memberList = members) {
   const c = new Container();
   c.register(TOKENS.MembersRepo, fake<MembersRepository>({ activeMembers: async () => memberList }, "MembersRepo"));
-  c.register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getNamesOf: async () => ({ u1: "Ana Torres", u2: "Beto Ruiz" }) }, "ProfileRepo"));
+  c.register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getPeopleOf: async () => ({ u1: { name: "Ana Torres", photo: null }, u2: { name: "Beto Ruiz", photo: "f-beto" } }) }, "ProfileRepo"));
+  c.register(TOKENS.FileRepo, fake<FileRepository>({ getDownloadUrl: async (id) => `https://files.test/${id}` }, "FileRepo"));
   c.register(TOKENS.TaskRepo, fake<TaskRepository>(tasks, "TaskRepo"));
   return renderScreen(() => <AssignmentsTab projectId="p1" />, c);
 }

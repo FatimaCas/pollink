@@ -8,7 +8,7 @@ import { ProfileRepository } from "@/src/features/profile/domain/repositories/Pr
 import { TaskRepository } from "@/src/features/tasks/domain/repositories/TaskRepository";
 import { isOwner, ProjectMember } from "../../domain/entities/ProjectMember";
 import { MembersRepository } from "../../domain/repositories/MembersRepository";
-import { usePeopleNames } from "../hooks/usePeopleNames";
+import { usePeople } from "../hooks/usePeopleNames";
 
 // Estado de la pestaña Miembros: quienes están hoy en el proyecto (el creador
 // primero). Los nombres vienen del directorio de B; uno mismo es «Tú» y, mientras
@@ -96,11 +96,11 @@ export function useProjectMembersViewModel(projectId: string) {
     setMembers((current) => current.filter((m) => m.userId !== member.userId));
     return null;
   };
-  const nameFromDirectory = usePeopleNames(members.map((m) => m.userId));
+  const { nameOf: nameFromDirectory, photoOf } = usePeople(members.map((m) => m.userId));
   const nameOf = (member: ProjectMember) =>
     member.userId === userId ? "Tú" : (nameFromDirectory(member.userId) ?? "Otra persona");
 
   const careerOf = (member: ProjectMember): string | null => careers[member.userId] ?? null;
 
-  return { members, loading, error, reload, userId, nameOf, careerOf, canLeave, canRemove, leave, remove };
+  return { members, loading, error, reload, userId, nameOf, photoOf: (member: ProjectMember) => photoOf(member.userId), careerOf, canLeave, canRemove, leave, remove };
 }

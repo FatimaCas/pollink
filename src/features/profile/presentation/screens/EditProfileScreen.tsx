@@ -6,7 +6,7 @@ import { Button, Text, TouchableRipple, useTheme } from "react-native-paper";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
 import { spacing } from "@/src/theme/tokens";
-import { ProfileAvatar } from "../components/ProfileAvatar";
+import { PersonAvatar } from "@/src/core/components/PersonAvatar";
 import { ProfileFormFields } from "../components/ProfileFormFields";
 import { useEditProfileViewModel } from "../viewmodels/useEditProfileViewModel";
 
@@ -55,7 +55,7 @@ export default function EditProfileScreen() {
             accessibilityLabel={vm.photoUri || vm.shownPhoto ? "Cambiar foto" : "Elegir foto"}
             testID={EditProfileScreen.photoKey}
           >
-            <ProfileAvatar name={displayName} photo={vm.shownPhoto} localUri={vm.photoUri} />
+            <PersonAvatar name={displayName} photo={vm.shownPhoto} localUri={vm.photoUri} />
           </TouchableRipple>
           <View style={styles.identity}>
             <Text variant="headlineSmall" style={styles.name} testID={EditProfileScreen.nameKey}>
