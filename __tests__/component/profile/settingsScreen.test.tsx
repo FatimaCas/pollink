@@ -7,7 +7,7 @@ import { renderScreen } from "../../support/renderScreen";
 
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
-const mockLogout = jest.fn(async () => {});
+const mockLogout = jest.fn(async () => true);
 let mockSessionOver: Record<string, unknown> = {};
 jest.mock("@/src/features/auth/presentation/context/SessionContext", () => ({
   ...jest.requireActual("@/src/features/auth/presentation/context/SessionContext"),
@@ -41,6 +41,15 @@ describe("SettingsScreen", () => {
     fireEvent.press(await screen.findByTestId(K.confirmKey));
     await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
     expect(mockGoBack).toHaveBeenCalled();
+  });
+
+  it("si no se pudo cerrar la sesión, se queda en Ajustes", async () => {
+    mockLogout.mockResolvedValueOnce(false);
+    renderScreen(SettingsScreen, new Container());
+    fireEvent.press(screen.getByTestId(K.logoutKey));
+    fireEvent.press(await screen.findByTestId(K.confirmKey));
+    await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
+    expect(mockGoBack).not.toHaveBeenCalled();
   });
 
   it("cancelar no cierra la sesión", async () => {
