@@ -15,9 +15,6 @@ export type SessionViewModel = {
   // `false` mientras se recupera la sesión guardada (el splash sigue visible).
   ready: boolean;
   user: AppUser | null;
-  busy: boolean;
-  error: string | null;
-  clearError: () => void;
   // El `code` del último fallo, leído al momento (no el del último render).
   lastFailureCode: () => AuthFailureCode | null;
 
@@ -53,7 +50,18 @@ export type SessionViewModel = {
   ensureWritableSession: () => Promise<boolean>;
 };
 
+// Lo que solo necesitan las pantallas de entrar y crear cuenta. Va en otro
+// contexto a propósito: `busy` y `error` cambian en cada intento de login, y en
+// el mismo contexto de la sesión harían re-renderizar toda la app (cada pantalla
+// que lee quién es el usuario).
+export type AuthFormViewModel = {
+  busy: boolean;
+  error: string | null;
+  clearError: () => void;
+};
+
 const SessionContext = createContext<SessionViewModel | undefined>(undefined);
+const AuthFormContext = createContext<AuthFormViewModel | undefined>(undefined);
 
 // A dónde manda la sesión a la persona. El proveedor no conoce la navegación:
 // la app se la entrega (`App.tsx`) y las pruebas pasan la suya o ninguna.
@@ -242,9 +250,6 @@ export function SessionProvider({ children, navigation = NO_NAVIGATION }: { chil
     () => ({
       ready,
       user,
-      busy,
-      error,
-      clearError,
       lastFailureCode: () => lastCodeRef.current,
       isLoggedIn: user != null,
       isGuest,
@@ -261,10 +266,23 @@ export function SessionProvider({ children, navigation = NO_NAVIGATION }: { chil
       ensureLoggedIn,
       ensureWritableSession,
     }),
-    [ready, user, busy, error, clearError, isGuest, guestName, setGuestName, login, register, upgrade, logout, ensureLoggedIn, ensureWritableSession],
+    [ready, user, isGuest, guestName, setGuestName, login, register, upgrade, logout, ensureLoggedIn, ensureWritableSession],
   );
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  const form = useMemo<AuthFormViewModel>(() => ({ busy, error, clearError }), [busy, error, clearError]);
+
+  return (
+    <SessionContext.Provider value={value}>
+      <AuthFormContext.Provider value={form}>{children}</AuthFormContext.Provider>
+    </SessionContext.Provider>
+  );
+}
+
+// El estado del formulario de entrar o crear cuenta (`busy`, `error`).
+export function useAuthForm() {
+  const ctx = useContext(AuthFormContext);
+  if (!ctx) throw new Error("useAuthForm must be used inside SessionProvider");
+  return ctx;
 }
 
 export function useSession() {

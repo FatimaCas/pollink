@@ -7,15 +7,16 @@ import { BrandHeader } from "@/src/core/components/BrandHeader";
 import { closeAuthFlow, loginIsBelow } from "@/src/navigation/authFlow";
 import { goToOnboarding } from "@/src/navigation/navigationRef";
 import { spacing } from "@/src/theme/tokens";
-import { useSession } from "../context/SessionContext";
+import { useAuthForm, useSession } from "../context/SessionContext";
 
 // Crear una cuenta con nombre, correo y contraseña.
 export default function RegisterScreen() {
   const navigation = useNavigation();
   const session = useSession();
+  const authForm = useAuthForm();
   const [form, setForm] = useState({ name: "", email: "", password: "", confirmation: "" });
   const set = (field: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
-  const { clearError } = session;
+  const { clearError } = authForm;
 
   useEffect(() => {
     clearError();
@@ -57,12 +58,12 @@ export default function RegisterScreen() {
           onChangeText={set("confirmation")}
           onSubmitEditing={submit}
         />
-        {session.error ? (
+        {authForm.error ? (
           <HelperText type="error" testID={RegisterScreen.errorKey}>
-            {session.error}
+            {authForm.error}
           </HelperText>
         ) : null}
-        <Button testID={RegisterScreen.submitButtonKey} mode="contained" onPress={submit} loading={session.busy} disabled={session.busy} contentStyle={styles.cta}>
+        <Button testID={RegisterScreen.submitButtonKey} mode="contained" onPress={submit} loading={authForm.busy} disabled={authForm.busy} contentStyle={styles.cta}>
           Crear cuenta
         </Button>
         <Button testID={RegisterScreen.haveAccountButtonKey} onPress={haveAccount}>

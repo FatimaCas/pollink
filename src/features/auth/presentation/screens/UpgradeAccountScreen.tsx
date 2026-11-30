@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BrandHeader } from "@/src/core/components/BrandHeader";
 import { radius, spacing } from "@/src/theme/tokens";
-import { useSession } from "../context/SessionContext";
+import { useAuthForm, useSession } from "../context/SessionContext";
 
 // Lo que se conserva al guardar la cuenta: Roble muta el usuario invitado y
 // mantiene su id, así que nada de lo hecho se pierde.
@@ -26,7 +26,8 @@ export default function UpgradeAccountScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const session = useSession();
-  const { clearError } = session;
+  const authForm = useAuthForm();
+  const { clearError } = authForm;
   const [form, setForm] = useState({ name: session.guestName ?? "", email: "", password: "", confirmation: "" });
   const [emailTaken, setEmailTaken] = useState(false);
   const set = (field: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
@@ -88,7 +89,7 @@ export default function UpgradeAccountScreen() {
               autoCapitalize="words"
               value={form.name}
               onChangeText={set("name")}
-              disabled={session.busy}
+              disabled={authForm.busy}
               testID={UpgradeAccountScreen.nameKey}
             />
             <TextInput
@@ -98,7 +99,7 @@ export default function UpgradeAccountScreen() {
               keyboardType="email-address"
               value={form.email}
               onChangeText={set("email")}
-              disabled={session.busy}
+              disabled={authForm.busy}
               testID={UpgradeAccountScreen.emailKey}
             />
             <TextInput
@@ -107,7 +108,7 @@ export default function UpgradeAccountScreen() {
               secureTextEntry
               value={form.password}
               onChangeText={set("password")}
-              disabled={session.busy}
+              disabled={authForm.busy}
               testID={UpgradeAccountScreen.passwordKey}
             />
             <TextInput
@@ -117,20 +118,20 @@ export default function UpgradeAccountScreen() {
               value={form.confirmation}
               onChangeText={set("confirmation")}
               onSubmitEditing={submit}
-              disabled={session.busy}
+              disabled={authForm.busy}
               testID={UpgradeAccountScreen.confirmationKey}
             />
-            {session.error && !emailTaken ? (
+            {authForm.error && !emailTaken ? (
               <HelperText type="error" padding="none" testID={UpgradeAccountScreen.errorKey}>
-                {session.error}
+                {authForm.error}
               </HelperText>
             ) : null}
             <Button
               mode="contained"
               icon="content-save-outline"
               onPress={submit}
-              loading={session.busy}
-              disabled={session.busy}
+              loading={authForm.busy}
+              disabled={authForm.busy}
               contentStyle={styles.cta}
               testID={UpgradeAccountScreen.submitKey}
             >

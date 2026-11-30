@@ -25,11 +25,11 @@ export default function PersonProfileScreen() {
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<RootStackParamList, "PersonProfile">>();
   const vm = usePersonProfileViewModel(params.userId);
-  const { currentUser } = useSession();
+  const { user } = useSession();
   const follow = useFollowToggle([params.userId]);
   const isFollowing = follow.isFollowing(params.userId);
   const followers = useFollowersCount(params.userId, follow.settled);
-  const isMe = currentUser()?.userId === params.userId;
+  const isMe = user?.userId === params.userId;
   // Sin `projectId` no se muestran, así que tampoco se consultan.
   const trust = useTrustMetrics(params.projectId ? params.userId : "");
 
