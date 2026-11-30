@@ -26,7 +26,13 @@ export function useTaskBoardViewModel(projectId: string) {
   // Cada vez que `version` cambia se vuelve a pedir el tablero (reintentar, o
   // ver quién se adelantó al reservar).
   const [version, setVersion] = useState(0);
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  // `refreshing`: la recarga que pidió la persona (o el reintento), distinta de
+  // la carga inicial. Es lo que enciende el círculo del gesto de «jalar».
+  const [refreshing, setRefreshing] = useState(false);
+  const reload = useCallback(() => {
+    setRefreshing(true);
+    setVersion((v) => v + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,7 +45,10 @@ export function useTaskBoardViewModel(projectId: string) {
       } catch (e) {
         if (!cancelled) setError(messageOf(e));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     })();
     return () => {
@@ -101,6 +110,7 @@ export function useTaskBoardViewModel(projectId: string) {
 
   return {
     loading,
+    refreshing,
     error,
     byStatus,
     total: tasks.length,
