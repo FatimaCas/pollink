@@ -8,8 +8,11 @@ type FeedParams = { careers: string[]; skills: string[]; onlyOpen: boolean; limi
 // de `project` y `project_member`. Lo usan el modo local y la lectura pública
 // (sin sesión las consultas guardadas responden 401, pero estas dos tablas son
 // públicas). Debe seguir coincidiendo con los SQL de `roble_queries/`.
-
-export function searchProjects(projects: Row[], members: Row[], params: FeedParams & { text: string }): Row[] {
+//
+// `members` es `null` si no se pudieron leer (p. ej. `project_member` no está
+// configurada como pública en Roble): los proyectos salen igual, sin el número
+// de miembros (`member_count` nulo, la tarjeta no lo muestra).
+export function searchProjects(projects: Row[], members: Row[] | null, params: FeedParams & { text: string }): Row[] {
   const { text, careers, skills, onlyOpen, limit, offset } = params;
   const matching = projects
     .filter((p) => !text || normalizeLabel(`${p.title ?? ""} ${p.description ?? ""}`).includes(text))
@@ -19,7 +22,7 @@ export function searchProjects(projects: Row[], members: Row[], params: FeedPara
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || String(a._id).localeCompare(String(b._id)));
   return matching.slice(offset, offset + limit).map((p) => ({
     ...p,
-    member_count: members.filter((m) => m.project_id === p._id && m.status === "active").length,
+    member_count: members ? members.filter((m) => m.project_id === p._id && m.status === "active").length : null,
     total: matching.length,
   }));
 }

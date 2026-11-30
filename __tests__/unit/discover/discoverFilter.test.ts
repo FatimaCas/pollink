@@ -40,3 +40,9 @@ test("las opciones de filtros salen de los proyectos", () => {
     ]),
   );
 });
+
+test("sin la lista de miembros (no se pudo leer) los proyectos salen igual, sin el número", () => {
+  const rows = searchProjects(projects, null, feed);
+  expect(rows.map((r) => r._id)).toEqual(["b", "a"]);
+  expect(rows[1].member_count).toBeNull();
+});
