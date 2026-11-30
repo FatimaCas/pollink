@@ -30,7 +30,7 @@ export type RootStackParamList = {
   ApplicationSent: { projectId: string };
   CollaborationRequests: { projectId: string };
   ApplicantDetail: { requestId: string };
-  RequestDecision: { requestId: string; accepted: boolean };
+  RequestDecision: { requestId: string; projectId: string; name: string; accepted: boolean };
 
   // B · profile y trust
   Onboarding: undefined;

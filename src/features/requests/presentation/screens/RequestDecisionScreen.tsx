@@ -7,7 +7,6 @@ import { Button, Text, useTheme } from "react-native-paper";
 
 import type { RootStackParamList } from "@/src/navigation/types";
 import { spacing } from "@/src/theme/tokens";
-import { useApplicantViewModel } from "../viewmodels/useApplicantViewModel";
 
 // El resultado de resolver una solicitud: «aceptada» (la persona ya es miembro)
 // o «rechazada». Vuelve a la lista de solicitudes del proyecto.
@@ -15,9 +14,8 @@ export default function RequestDecisionScreen() {
   const theme = useTheme();
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<RootStackParamList, "RequestDecision">>();
-  const vm = useApplicantViewModel(params.requestId);
-  const { accepted } = params;
-  const who = vm.profile?.name || "La persona";
+  const { accepted, projectId, name } = params;
+  const who = name || "La persona";
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
@@ -32,10 +30,9 @@ export default function RequestDecisionScreen() {
       </Text>
       <Button
         mode="contained"
-        disabled={!vm.request}
         contentStyle={styles.cta}
         style={styles.button}
-        onPress={() => vm.request && navigation.navigate("CollaborationRequests", { projectId: vm.request.projectId })}
+        onPress={() => navigation.navigate("CollaborationRequests", { projectId })}
         testID={RequestDecisionScreen.backKey}
       >
         Volver a solicitudes
