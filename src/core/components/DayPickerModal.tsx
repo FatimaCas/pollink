@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { ThemeProvider, useTheme } from "react-native-paper";
 import { DatePickerModal, es, registerTranslation } from "react-native-paper-dates";
 
@@ -28,10 +28,13 @@ export function DayPickerModal({
   onConfirm: (day: Date) => void;
 }) {
   const theme = useTheme();
-  const pickerTheme = {
-    ...theme,
-    colors: { ...theme.colors, primary: theme.colors.secondary, onPrimary: theme.colors.onSecondary },
-  };
+  const pickerTheme = useMemo(
+    () => ({
+      ...theme,
+      colors: { ...theme.colors, primary: theme.colors.secondary, onPrimary: theme.colors.onSecondary },
+    }),
+    [theme],
+  );
   const start = new Date(minDay.getFullYear(), minDay.getMonth(), minDay.getDate());
   const date = initial && initial.getTime() >= start.getTime() ? initial : start;
   return (

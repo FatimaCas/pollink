@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useState } from "react";
 import { Snackbar, useTheme } from "react-native-paper";
 
 type Show = (text: string, options?: { error?: boolean }) => void;
@@ -15,10 +15,8 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
     setCurrent({ text, error: options?.error ?? false, key: Date.now() });
   }, []);
 
-  const value = useMemo(() => show, [show]);
-
   return (
-    <SnackbarContext.Provider value={value}>
+    <SnackbarContext.Provider value={show}>
       {children}
       <Snackbar
         key={current?.key}

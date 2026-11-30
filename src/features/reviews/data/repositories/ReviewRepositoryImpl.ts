@@ -1,6 +1,5 @@
 import { guardRoble, parseDate, Row, textOrNull } from "@/src/core/roble/guard";
 import { Clock, systemClock } from "@/src/core/utils/clock";
-import { roleOf } from "@/src/features/members/domain/entities/MemberStay";
 import { cleanReviewBody, MemberReview, ReviewableMember, reviewBodyError } from "../../domain/entities/MemberReview";
 import { ReviewsFailure } from "../../domain/ReviewsFailure";
 import { ReviewRepository } from "../../domain/repositories/ReviewRepository";
@@ -37,7 +36,7 @@ export class ReviewRepositoryImpl implements ReviewRepository {
     const people = new Map<string, ReviewableMember>();
     for (const stay of stays) {
       const userId = textOrNull(stay.user_id);
-      if (!userId || userId === ownerId || roleOf(stay.role) === "owner") continue;
+      if (!userId || userId === ownerId || isOwnerRole(stay.role)) continue;
       const active = String(stay.status ?? "") === "active";
       const known = people.get(userId);
       people.set(userId, { userId, left: known ? known.left && !active : !active });
@@ -107,4 +106,20 @@ const timeOf = (review: MemberReview) => (review.updatedAt ?? review.createdAt)?
 
 function newestFirst(reviews: MemberReview[]) {
   return [...reviews].sort((a, b) => timeOf(b) - timeOf(a));
+}
+
+// ¿La estancia es del creador? `role` es jsonb `{name}`; puede llegar como
+// objeto, texto JSON o texto suelto. Lo que no se reconoce no es creador (igual
+// que `roleOf` de members, que vive en su `data/` y no se puede importar).
+function isOwnerRole(raw: unknown): boolean {
+  let value = raw;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      value = { name: value };
+    }
+  }
+  const name = value && typeof value === "object" ? String((value as { name?: unknown }).name ?? "") : "";
+  return name === "owner" || name === "creador";
 }

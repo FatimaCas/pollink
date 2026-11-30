@@ -1,5 +1,5 @@
-import { Container } from "../di/container";
-import { TOKENS } from "../di/tokens";
+import { Container } from "./container";
+import { TOKENS } from "./tokens";
 import { AuthRepository } from "@/src/features/auth/domain/repositories/AuthRepository";
 import { DiscoverRepository } from "@/src/features/discover/domain/repositories/DiscoverRepository";
 import { InvitationRepository } from "@/src/features/invitations/domain/repositories/InvitationRepository";
@@ -10,7 +10,7 @@ import { FollowRepository } from "@/src/features/follows/domain/repositories/Fol
 import { JoinRequestRepository } from "@/src/features/requests/domain/repositories/JoinRequestRepository";
 import { ReviewRepository } from "@/src/features/reviews/domain/repositories/ReviewRepository";
 import { TaskRepository } from "@/src/features/tasks/domain/repositories/TaskRepository";
-import { DummyData } from "./dummyData";
+import { DummyData } from "../data/dummyData";
 
 // Datos de ejemplo para `EXPO_PUBLIC_DATA_SOURCE=local`. Se siembran con
 // los repositorios (no con filas a mano) para que formatos y contadores salgan

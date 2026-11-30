@@ -21,12 +21,15 @@ export class DiscoverRemoteDataSource implements DiscoverDataSource {
     return !this.client.db.isLoggedIn;
   }
 
+  // Los miembros son un adorno (el número en la tarjeta): si `project_member`
+  // no se puede leer sin sesión (Roble responde 403 si la tabla no está marcada
+  // como pública), el catálogo se muestra igual, sin ese número.
   private async publicCatalog() {
     const [projects, members] = await Promise.all([
       this.client.db.publicRead(TABLES.project),
-      this.client.db.publicRead(TABLES.projectMember),
+      this.client.db.publicRead(TABLES.projectMember).catch(() => null),
     ]);
-    return { projects: projects as Row[], members: members as Row[] };
+    return { projects: projects as Row[], members: members as Row[] | null };
   }
 
   async queryFeed({ careers, skills, onlyOpen, limit, offset }: Parameters<DiscoverDataSource["queryFeed"]>[0]) {

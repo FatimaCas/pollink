@@ -124,3 +124,15 @@ describe("reglas del texto", () => {
     expect(isEdited({ ...base, updatedAt: null })).toBe(false);
   });
 });
+
+test("reconoce al creador aunque `role` llegue como texto JSON o suelto", async () => {
+  const data = new DummyData({ latencyMs: 0 });
+  data.table(TABLES.project).push({ _id: "p1", _owner: "otra", status: "closed" });
+  data.table(TABLES.projectMember).push(
+    { _id: "m1", project_id: "p1", user_id: "ana", role: '{"name":"owner"}', status: "active" },
+    { _id: "m2", project_id: "p1", user_id: "teo", role: "creador", status: "active" },
+    { _id: "m3", project_id: "p1", user_id: "beto", role: "raro", status: "active" },
+  );
+  const repo = new ReviewRepositoryImpl(new ReviewInMemoryDataSource(data));
+  expect(await repo.reviewableMembers("p1")).toEqual([{ userId: "beto", left: false }]);
+});

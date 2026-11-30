@@ -92,7 +92,6 @@ export default function ProjectDetailScreen() {
   }
 
   const note = RELATION_NOTES[vm.relation];
-  const canApply = (vm.relation === "none" || vm.relation === "saved") && isOpen(project);
   const members = `${project.memberCount} ${project.memberCount === 1 ? "integrante" : "integrantes"}`;
   // Sobre el amarillo, el gris del tema no se lee: el dato secundario es negro con menos opacidad.
   const soft = [styles.soft, { color: theme.colors.onPrimaryContainer }];
@@ -115,7 +114,7 @@ export default function ProjectDetailScreen() {
         Ver mis invitaciones
       </Button>
     );
-  } else if (canApply) {
+  } else if (vm.canApply) {
     action = (
       <ApplyToProject projectId={project.id} projectTitle={project.title}>
         {({ start, busy }) => (

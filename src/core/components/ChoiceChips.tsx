@@ -21,7 +21,7 @@ export function ChoiceChips<T>({
 }) {
   const chips = options.map((o) => (
     <Chip
-      key={String(o.label)}
+      key={String(o.value)}
       mode="outlined"
       compact={compact}
       selected={o.value === selected}
@@ -29,6 +29,8 @@ export function ChoiceChips<T>({
       onPress={() => onSelect(o.value)}
       style={styles.chip}
       accessibilityLabel={o.label}
+      accessibilityRole="button"
+      accessibilityState={{ selected: o.value === selected }}
     >
       {o.label}
     </Chip>

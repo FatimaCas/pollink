@@ -11,7 +11,7 @@ import * as Font from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { PaperProvider } from "react-native-paper";
@@ -21,7 +21,7 @@ import { DIProvider } from "./src/core/di/DIProvider";
 import { SnackbarProvider } from "./src/core/feedback/SnackbarProvider";
 import { MissingConfigScreen } from "./src/core/components/MissingConfigScreen";
 import { DummyData } from "./src/core/data/dummyData";
-import { seedLocalData } from "./src/core/data/localSeed";
+import { seedLocalData } from "./src/core/di/localSeed";
 import { createLocalContainer } from "./src/core/di/localContainer";
 import { missingRobleConfig, useLocalData } from "./src/core/roble/robleConfig";
 import { SessionProvider, useSession } from "./src/features/auth/presentation/context/SessionContext";
@@ -97,6 +97,23 @@ export function AppRoot({ container, persistNavigation = true }: { container?: C
     if (fontsReady && missing.length > 0) SplashScreen.hide();
   }, [fontsReady, missing.length]);
 
+  const navigationTheme = useMemo(
+    () => ({
+      ...(scheme === "dark" ? DarkTheme : DefaultTheme),
+      fonts: navigationFonts,
+      colors: {
+        ...(scheme === "dark" ? DarkTheme.colors : DefaultTheme.colors),
+        background: theme.colors.background,
+        card: theme.colors.surface,
+        text: theme.colors.onSurface,
+        border: theme.colors.outlineVariant,
+        primary: theme.colors.primary,
+        notification: theme.colors.error,
+      },
+    }),
+    [scheme, theme],
+  );
+
   if (!fontsReady || !navigation.ready) return null;
 
   if (missing.length > 0) {
@@ -106,20 +123,6 @@ export function AppRoot({ container, persistNavigation = true }: { container?: C
       </PaperProvider>
     );
   }
-
-  const navigationTheme = {
-    ...(scheme === "dark" ? DarkTheme : DefaultTheme),
-    fonts: navigationFonts,
-    colors: {
-      ...(scheme === "dark" ? DarkTheme.colors : DefaultTheme.colors),
-      background: theme.colors.background,
-      card: theme.colors.surface,
-      text: theme.colors.onSurface,
-      border: theme.colors.outlineVariant,
-      primary: theme.colors.primary,
-      notification: theme.colors.error,
-    },
-  };
 
   return (
     <GestureHandlerRootView style={styles.root}>

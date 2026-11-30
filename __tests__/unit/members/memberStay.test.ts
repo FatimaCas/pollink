@@ -2,8 +2,8 @@ import {
   currentStay,
   finishedFor,
   MemberStay,
-  roleOf,
 } from "@/src/features/members/domain/entities/MemberStay";
+import { roleOf } from "@/src/features/members/data/repositories/memberRole";
 
 const stay = (over: Partial<MemberStay> & { id: string }): MemberStay => ({
   projectId: "p1",

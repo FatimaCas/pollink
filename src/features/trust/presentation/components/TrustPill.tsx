@@ -13,6 +13,7 @@ export function TrustPill({ score, testID = "trustPill" }: { score: number | nul
   return (
     <View
       style={[styles.pill, { backgroundColor: theme.colors.secondaryContainer, borderColor: theme.colors.primary }]}
+      accessible
       accessibilityLabel={label}
       testID={testID}
     >

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useReloadable } from "@/src/core/hooks/useReloadable";
 import { useInject } from "@/src/core/di/DIProvider";
@@ -39,6 +39,12 @@ export function useInvitationsViewModel() {
   const [error, setError] = useState<string | null>(null);
   // La invitación que se está respondiendo (para bloquear sus botones).
   const [busyId, setBusyId] = useState<string | null>(null);
+  // La guarda va en un ref: el estado no se actualiza hasta el siguiente render y un doble toque la pasaría.
+  const busyRef = useRef<string | null>(null);
+  const setBusy = (id: string | null) => {
+    busyRef.current = id;
+    setBusyId(id);
+  };
 
   const { version, reload, refreshing, settled } = useReloadable();
 
@@ -73,12 +79,12 @@ export function useInvitationsViewModel() {
 
   // Acepta. Devuelve el proyecto al que entró, o null (ya avisó por qué).
   const accept = async ({ invitation }: InvitationItem): Promise<Project | null> => {
-    if (!userId || busyId) return null;
+    if (!userId || busyRef.current) return null;
     if (invitation.userId !== userId) {
       show("Esta invitación no es para tu cuenta.", { error: true });
       return null;
     }
-    setBusyId(invitation.id);
+    setBusy(invitation.id);
     try {
       // Se lee de nuevo: pudo cerrarse mientras la lista estaba abierta.
       const project = await projects.getProject(invitation.projectId);
@@ -98,14 +104,14 @@ export function useInvitationsViewModel() {
       show(messageOf(e), { error: true });
       return null;
     } finally {
-      setBusyId(null);
+      setBusy(null);
     }
   };
 
   // Rechaza. `true` si quedó rechazada. No toca la membresía.
   const decline = async ({ invitation, project }: InvitationItem): Promise<boolean> => {
-    if (!userId || busyId) return false;
-    setBusyId(invitation.id);
+    if (!userId || busyRef.current) return false;
+    setBusy(invitation.id);
     try {
       await invitations.decline(invitation.id);
       drop(invitation.id);
@@ -115,7 +121,7 @@ export function useInvitationsViewModel() {
       show(messageOf(e), { error: true });
       return false;
     } finally {
-      setBusyId(null);
+      setBusy(null);
     }
   };
 
