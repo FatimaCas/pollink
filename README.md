@@ -86,6 +86,19 @@ Los datos se pierden al cerrar la app.
 
 Antes de subir cambios: `npm run typecheck`, `npm run lint` y `npm run test:ci`.
 
+### Datos semilla en Roble
+
+`roble_seed/seed.sql` llena el proyecto de Roble con los mismos datos de ejemplo
+que `npm run start:local`: 10 personas, 12 proyectos, tareas, solicitudes,
+comentarios, guardados y seguidos. Sigue el modelo de `docs/class_diagram.puml`.
+
+1. Registra en la app las 10 cuentas `@demo.com` que se listan en
+   `roble_seed/check_users.sql`.
+2. Ejecuta `check_users.sql` en la consola SQL de Roble: no debe faltar ninguna.
+3. Ejecuta `seed.sql`. Es una sola sentencia (entra todo o nada), se puede
+   repetir sin duplicar y devuelve cuántas filas insertó en cada tabla. Después,
+   `diagnostico_contadores` debe quedar sin filas.
+
 ## Arquitectura
 
 MVVM por feature, con inyección de dependencias. La lógica de cada pantalla vive
