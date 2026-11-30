@@ -23,7 +23,8 @@ const SRC = path.join(__dirname, "../../../src");
 const COMPOSITION_ROOT = [
   "core/di/appContainer.ts",
   "core/di/localContainer.ts",
-  "core/data/localSeed.ts", // PR9a: moverlo junto a localContainer
+  "core/di/localSeed.ts",
+  "core/di/tokens.ts", // solo `import type` de los repositorios
 ];
 
 // Deuda conocida: "<archivo> -> <import>" (rutas relativas a src/).
