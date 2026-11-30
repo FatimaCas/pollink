@@ -20,8 +20,8 @@ export default function SettingsScreen() {
 
   const logout = async () => {
     setConfirming(false);
-    await session.logout();
-    navigation.goBack();
+    // Si no se pudo cerrar, la sesión sigue y se queda en Ajustes.
+    if (await session.logout()) navigation.goBack();
   };
 
   return (

@@ -1,8 +1,9 @@
 import { useNavigation } from "@react-navigation/native";
-import React, { useEffect } from "react";
+import React from "react";
 import { ActivityIndicator, FlatList, StyleSheet } from "react-native";
 import { Button, useTheme } from "react-native-paper";
 
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
 import { spacing } from "@/src/theme/tokens";
@@ -20,7 +21,7 @@ export function InvitationsView({ onAnswered }: { onAnswered?: () => void }) {
   const vm = useInvitationsViewModel();
   const { reload } = vm;
 
-  useEffect(() => navigation.addListener("focus", reload), [navigation, reload]);
+  useRefreshOnFocus(reload);
 
   if (vm.needsAccount) {
     return (
@@ -58,7 +59,7 @@ export function InvitationsView({ onAnswered }: { onAnswered?: () => void }) {
       data={vm.items}
       keyExtractor={(item) => item.invitation.id}
       contentContainerStyle={styles.list}
-      refreshing={false}
+      refreshing={vm.refreshing}
       onRefresh={vm.reload}
       ListEmptyComponent={
         <EmptyState

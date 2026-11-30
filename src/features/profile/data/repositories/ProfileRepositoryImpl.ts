@@ -103,6 +103,6 @@ export class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   private guard<T>(action: () => Promise<T>) {
-    return guardRoble(action, (message) => new ProfileFailure(message));
+    return guardRoble(action, (message, kind) => new ProfileFailure(message, kind === "NETWORK" || kind === "TIMEOUT" ? "NETWORK" : null));
   }
 }

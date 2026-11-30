@@ -1,11 +1,12 @@
 import {
   RobleAnonUpgradeEmailTakenException,
   RobleAnonymousAuthException,
+  RobleApiAuthException,
   RobleApiException,
   RobleApiHttpException,
 } from "roble-client";
 
-import { Row } from "@/src/core/roble/guard";
+import { describeRobleError, Row } from "@/src/core/roble/guard";
 import { AuthFailure } from "../../domain/AuthFailure";
 import { AppUser } from "../../domain/entities/AppUser";
 import { AuthRepository } from "../../domain/repositories/AuthRepository";
@@ -44,8 +45,20 @@ export class AuthRepositoryImpl implements AuthRepository {
     return this.guard(async () => this.toUser(await this.source.upgradeAccount(email, password, name)));
   }
 
+  // Si el servidor dice que la sesión ya no existe (no hay token, o ya no lo
+  // acepta: 401), cerrarla es justo lo que se pedía: no es un fallo. Sin esto la
+  // app se quedaba con la sesión puesta y sin forma de salir. Sin red o con el
+  // servidor caído sí falla: la sesión sigue viva allá y `roble-client` no
+  // borra los tokens.
   logout() {
-    return this.source.logout();
+    return this.guard(async () => {
+      try {
+        await this.source.logout();
+      } catch (e) {
+        const gone = e instanceof RobleApiAuthException || (e instanceof RobleApiHttpException && e.statusCode === 401);
+        if (!gone) throw e;
+      }
+    });
   }
 
   private toUser(profile: Row): AppUser {
@@ -59,7 +72,7 @@ export class AuthRepositoryImpl implements AuthRepository {
     };
   }
 
-  private async guard(action: () => Promise<AppUser>, options: { guest?: boolean } = {}): Promise<AppUser> {
+  private async guard<T>(action: () => Promise<T>, options: { guest?: boolean } = {}): Promise<T> {
     const guestUnavailable = (detail: string) =>
       new AuthFailure(`Entrar sin cuenta no está disponible ahora mismo. (${detail})`, "ANON_UNAVAILABLE");
     try {
@@ -74,6 +87,10 @@ export class AuthRepositoryImpl implements AuthRepository {
       // ANON_AUTH_DISABLED y ANON_REQUIRES_ROW_OWNERSHIP: las dos mitades de la
       // misma configuración, y ninguna es culpa de quien entra.
       if (e instanceof RobleAnonymousAuthException) throw guestUnavailable(e.message);
+      // Sin red, sin respuesta o con el servidor caído no es culpa de la cuenta
+      // ni de la configuración de invitados: se dice qué pasó.
+      const described = describeRobleError(e);
+      if (described && ["NETWORK", "TIMEOUT", "SERVER"].includes(described.kind)) throw new AuthFailure(described.message);
       if (e instanceof RobleApiHttpException) {
         if (options.guest && e.statusCode === 429) {
           throw new AuthFailure(
