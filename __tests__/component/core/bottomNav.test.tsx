@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import React from "react";
 
+import { FileRepository } from "@/src/features/files/domain/repositories/FileRepository";
 import { Container } from "@/src/core/di/container";
 import { TOKENS } from "@/src/core/di/tokens";
 import { DiscoverRepository } from "@/src/features/discover/domain/repositories/DiscoverRepository";
@@ -33,7 +34,8 @@ function setup() {
     )
     .register(TOKENS.ProjectRepo, fake<ProjectRepository>({}, "ProjectRepo"))
     .register(TOKENS.InvitationRepo, fake<InvitationRepository>({}, "InvitationRepo"))
-    .register(TOKENS.MembersRepo, fake<MembersRepository>({}, "MembersRepo"));
+    .register(TOKENS.MembersRepo, fake<MembersRepository>({}, "MembersRepo"))
+    .register(TOKENS.FileRepo, fake<FileRepository>({}, "FileRepo"));
   return renderScreen(RootNavigator, c);
 }
 

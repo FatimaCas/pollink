@@ -7,6 +7,7 @@ import { Button, IconButton, Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EmptyState } from "@/src/core/components/EmptyState";
+import { RemoteImage } from "@/src/features/files/presentation/components/RemoteImage";
 import { ApplyToProject } from "@/src/features/requests/presentation/components/ApplyToProject";
 import type { RootStackParamList } from "@/src/navigation/types";
 import { radius, spacing } from "@/src/theme/tokens";
@@ -137,6 +138,11 @@ export default function ProjectDetailScreen() {
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       <ScrollView contentContainerStyle={[styles.content, !note && !action && { paddingBottom: spacing.xl + insets.bottom }]}>
         <View style={[styles.hero, { backgroundColor: theme.colors.primaryContainer }]}>
+          {project.imageUrl ? (
+            <View style={styles.photo}>
+              <RemoteImage fileRef={project.imageUrl} style={StyleSheet.absoluteFill} testID={ProjectDetailScreen.photoKey} />
+            </View>
+          ) : null}
           <Text variant="headlineSmall" style={[styles.bold, { color: theme.colors.onPrimaryContainer }]} testID={ProjectDetailScreen.titleKey}>
             {project.title}
           </Text>
@@ -201,6 +207,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 ProjectDetailScreen.loadingKey = "projectDetail.loading";
 ProjectDetailScreen.retryKey = "projectDetail.retry";
+ProjectDetailScreen.photoKey = "projectDetail.photo";
 ProjectDetailScreen.titleKey = "projectDetail.title";
 ProjectDetailScreen.membersKey = "projectDetail.members";
 ProjectDetailScreen.statusKey = "projectDetail.status";
@@ -214,6 +221,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   loading: { marginTop: spacing.xl },
   content: { padding: spacing.gutter, gap: spacing.xl },
+  photo: { aspectRatio: 16 / 9, borderRadius: radius.md, overflow: "hidden" },
   hero: { borderRadius: radius.md * 2, padding: spacing.lg, gap: spacing.sm },
   bold: { fontWeight: "700" },
   soft: { opacity: 0.7 },

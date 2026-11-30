@@ -5,6 +5,9 @@ import { TOKENS } from "@/src/core/di/tokens";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
 import { messageOf } from "@/src/core/utils/formatters";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
+import { FileRepository, ImageToUpload } from "@/src/features/files/domain/repositories/FileRepository";
+import { pickImage } from "@/src/features/files/presentation/pickImage";
+import { isDirectUrl } from "@/src/features/files/domain/fileRef";
 import { JoinRequestRepository } from "@/src/features/requests/domain/repositories/JoinRequestRepository";
 import { cleanLabels, draftError, isOpen, isOwnedBy, Project, ProjectDraft } from "../../domain/entities/Project";
 import { ProjectRepository } from "../../domain/repositories/ProjectRepository";
@@ -28,6 +31,7 @@ const draftOf = (project: Project): ProjectDraft => ({
 // proyecto siga abierto. El creador también lo cierra desde aquí (C5).
 export function useProjectInfoViewModel(projectId: string) {
   const projects = useInject<ProjectRepository>(TOKENS.ProjectRepo);
+  const files = useInject<FileRepository>(TOKENS.FileRepo);
   const requests = useInject<JoinRequestRepository>(TOKENS.JoinRequestRepo);
   const { user } = useSession();
   const show = useSnackbar();
@@ -36,6 +40,9 @@ export function useProjectInfoViewModel(projectId: string) {
   const [project, setProject] = useState<Project | null>(null);
   const [pendingRequests, setPendingRequests] = useState(0);
   const [draft, setDraft] = useState<ProjectDraft>({ title: "", description: "", jobs: [], skills: [] });
+  // Cambio de foto sin guardar: una nueva (aún sin subir) o quitar la actual.
+  const [newPhoto, setNewPhoto] = useState<ImageToUpload | null>(null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -78,7 +85,9 @@ export function useProjectInfoViewModel(projectId: string) {
   const canEdit = isOwner && project !== null && isOpen(project);
   const dirty =
     project !== null &&
-    (draft.title !== project.title ||
+    (newPhoto !== null ||
+      photoRemoved ||
+      draft.title !== project.title ||
       draft.description !== project.description ||
       draft.jobs.join("\n") !== project.jobs.join("\n") ||
       draft.skills.join("\n") !== project.skills.join("\n"));
@@ -98,7 +107,24 @@ export function useProjectInfoViewModel(projectId: string) {
   const removeLabel = (field: LabelField, index: number) =>
     setDraft((d) => ({ ...d, [field]: d[field].filter((_, i) => i !== index) }));
 
+  const choosePhoto = async () => {
+    try {
+      const picked = await pickImage("projects");
+      if (!picked) return;
+      setNewPhoto(picked);
+      setPhotoRemoved(false);
+    } catch (e) {
+      show(`No se pudo abrir la galería. ${messageOf(e)}`, { error: true });
+    }
+  };
+  const removePhoto = () => {
+    setNewPhoto(null);
+    setPhotoRemoved(project?.imageUrl != null);
+  };
+
   const discard = () => {
+    setNewPhoto(null);
+    setPhotoRemoved(false);
     if (project) setDraft(draftOf(project));
     setSaveError(null);
   };
@@ -113,13 +139,24 @@ export function useProjectInfoViewModel(projectId: string) {
     }
     setSaving(true);
     setSaveError(null);
+    let uploaded: string | undefined;
     try {
-      const updated = await projects.updateBasicInfo({ projectId, draft });
+      // Sube la nueva foto antes de guardar; si guardar falla, se borra. La
+      // anterior se borra solo cuando ya no la usa nadie (best effort).
+      if (newPhoto) uploaded = await files.uploadImage(newPhoto);
+      const imageRef = uploaded ?? (photoRemoved ? null : undefined);
+      const updated = await projects.updateBasicInfo({ projectId, draft: { ...draft, imageRef } });
+      if (imageRef !== undefined && project.imageUrl && !isDirectUrl(project.imageUrl)) {
+        await files.remove(project.imageUrl).catch(() => undefined);
+      }
+      setNewPhoto(null);
+      setPhotoRemoved(false);
       setProject(updated);
       setDraft(draftOf(updated));
       show("Guardamos los cambios del proyecto.");
       return true;
     } catch (e) {
+      if (uploaded) await files.remove(uploaded).catch(() => undefined);
       setSaveError(messageOf(e));
       return false;
     } finally {
@@ -162,6 +199,10 @@ export function useProjectInfoViewModel(projectId: string) {
     dirty,
     saving,
     saveError,
+    newPhoto,
+    photoRemoved,
+    choosePhoto,
+    removePhoto,
     setTitle,
     setDescription,
     addLabel,
