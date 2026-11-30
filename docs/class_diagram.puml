@@ -115,6 +115,14 @@ entity task {
  checklist: json
 }
 
+entity user_follow {
+* follower_id : uuid <<PK, FK user_system>>
+* followed_id : uuid <<PK, FK user_system>>
+--
+  _owner : text
+* createdAt : timestamptz
+}
+
 entity contribution  {
 * _id : uuid <<PK>>
 --
@@ -143,12 +151,17 @@ project ||--o{ project_invitation : invita
 
 project ||--o{ task
 
+user_system ||--o{ user_follow : "sigue"
+user_system ||--o{ user_follow : "seguido"
+
 project_member ||--o{ contribution : "(user_id, project_id)"
 user_system ||--o{ task: "user_id"
 task ||--o{ contribution
 
 ' ───────── Notas ─────────
 note bottom of contribution
+Son los comentarios de una tarea
+  (description = el texto).
 BEFORE INSERT OR UPDATE (si es posible):
   validar que el member y la task
   sean del mismo proyecto.
