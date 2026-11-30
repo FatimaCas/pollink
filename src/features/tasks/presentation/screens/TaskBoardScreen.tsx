@@ -1,9 +1,10 @@
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import React, { useCallback, useRef, useState } from "react";
+import { useNavigation } from "@react-navigation/native";
+import React, { useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { Button, FAB, Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { ProgressTrack } from "@/src/core/components/ProgressTrack";
 import { spacing } from "@/src/theme/tokens";
@@ -31,14 +32,7 @@ export function TaskBoardTab({ projectId }: { projectId: string }) {
   const board = useTaskBoardViewModel(projectId);
   // Al volver del detalle el estado de una tarea pudo cambiar: se relee el
   // tablero (la primera vez ya lo cargó el view model).
-  const firstFocus = useRef(true);
-  const { reload } = board;
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) firstFocus.current = false;
-      else reload();
-    }, [reload]),
-  );
+  useRefreshOnFocus(board.reload);
   const [column, setColumn] = useState<TaskStatus>("todo");
   const [sheetOpen, setSheetOpen] = useState(false);
 

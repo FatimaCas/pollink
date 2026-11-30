@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { useReloadable } from "@/src/core/hooks/useReloadable";
 import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
 import { messageOf } from "@/src/core/utils/formatters";
@@ -34,9 +35,8 @@ export function useJoinRequestsViewModel(projectId: string) {
   const [projectTitle, setProjectTitle] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
+  const { version, reload, refreshing, settled } = useReloadable();
 
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,13 +60,16 @@ export function useJoinRequestsViewModel(projectId: string) {
       } catch (e) {
         if (!cancelled) setError(messageOf(e));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          settled();
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [repo, profiles, trust, projectId, version]);
+  }, [repo, profiles, trust, projectId, version, settled]);
 
   // El título es un adorno: si no se puede leer, la cabecera no lo muestra.
   useEffect(() => {
@@ -95,6 +98,7 @@ export function useJoinRequestsViewModel(projectId: string) {
   const resolved = requests.filter((r) => !isPending(r));
 
   return {
+    refreshing,
     requests,
     pending,
     resolved,

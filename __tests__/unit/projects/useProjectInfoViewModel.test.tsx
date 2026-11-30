@@ -219,3 +219,41 @@ describe("foto", () => {
     expect(remove).not.toHaveBeenCalled();
   });
 });
+
+describe("recargar al volver a la pantalla", () => {
+  test("no pisa lo que el creador escribió y no guardó", async () => {
+    const getProject = jest.fn(async () => ownProject({ title: "Original" }));
+    const result = render({ getProject });
+    await loaded(result);
+    act(() => result.current.setTitle("Mi cambio sin guardar"));
+    expect(result.current.dirty).toBe(true);
+    act(() => result.current.reload());
+    await waitFor(() => expect(getProject).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(result.current.draft.title).toBe("Mi cambio sin guardar");
+    expect(result.current.dirty).toBe(true);
+  });
+
+  test("sin cambios propios sí toma lo nuevo del servidor", async () => {
+    const getProject = jest.fn().mockResolvedValueOnce(ownProject({ title: "Original" })).mockResolvedValue(ownProject({ title: "Editado en otro lado" }));
+    const result = render({ getProject });
+    await loaded(result);
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.draft.title).toBe("Editado en otro lado"));
+    expect(result.current.dirty).toBe(false);
+  });
+
+  test("tras guardar, una recarga vuelve a traer lo del servidor", async () => {
+    const updateBasicInfo = jest.fn(async ({ draft }) => ownProject({ ...draft }));
+    const getProject = jest.fn().mockResolvedValueOnce(ownProject({ title: "A" })).mockResolvedValue(ownProject({ title: "Otro" }));
+    const result = render({ getProject, updateBasicInfo });
+    await loaded(result);
+    act(() => result.current.setTitle("B"));
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(result.current.draft.title).toBe("B");
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.draft.title).toBe("Otro"));
+  });
+});

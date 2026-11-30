@@ -24,6 +24,7 @@ export function OtherProjectsView({
   onOpenDetail,
   onExplore,
   onSignIn,
+  refreshing,
   onRefresh,
   initialSection = "active",
 }: {
@@ -36,6 +37,7 @@ export function OtherProjectsView({
   onOpenDetail: (project: Project) => void;
   onExplore: () => void;
   onSignIn: () => void;
+  refreshing: boolean;
   onRefresh: () => void;
   initialSection?: OtherSection;
 }) {
@@ -72,7 +74,7 @@ export function OtherProjectsView({
         data={pending ? applied : joined}
         keyExtractor={(project) => project.id}
         contentContainerStyle={styles.list}
-        refreshing={false}
+        refreshing={refreshing}
         onRefresh={onRefresh}
         ListEmptyComponent={
           pending ? (

@@ -14,12 +14,14 @@ export function CoCreatedProjectsView({
   requestCounts,
   onOpen,
   onCreate,
+  refreshing,
   onRefresh,
 }: {
   projects: Project[];
   requestCounts: Record<string, number>;
   onOpen: (project: Project) => void;
   onCreate: () => void;
+  refreshing: boolean;
   onRefresh: () => void;
 }) {
   return (
@@ -27,7 +29,7 @@ export function CoCreatedProjectsView({
       data={projects}
       keyExtractor={(project) => project.id}
       contentContainerStyle={styles.list}
-      refreshing={false}
+      refreshing={refreshing}
       onRefresh={onRefresh}
       ListHeaderComponent={
         projects.length > 0 ? (
