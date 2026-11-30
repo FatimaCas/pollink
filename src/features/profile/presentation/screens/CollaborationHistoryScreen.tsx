@@ -85,7 +85,7 @@ export default function CollaborationHistoryScreen() {
     <ScrollView
       style={[styles.flex, { backgroundColor: theme.colors.background }]}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={vm.reload} />}
+      refreshControl={<RefreshControl refreshing={vm.loading} onRefresh={vm.reload} />}
       testID={CollaborationHistoryScreen.listKey}
     >
       <View style={styles.intro}>

@@ -1,9 +1,9 @@
-import { useFocusEffect } from "@react-navigation/native";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Icon, Text, TouchableRipple, useTheme } from "react-native-paper";
 
 import { ProgressTrack } from "@/src/core/components/ProgressTrack";
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { radius, spacing } from "@/src/theme/tokens";
 import { useReviewProgress } from "../hooks/useReviewProgress";
 
@@ -14,8 +14,8 @@ import { useReviewProgress } from "../hooks/useReviewProgress";
 export function ReviewTeamEntry({ projectId, enabled, onPress }: { projectId: string; enabled: boolean; onPress: () => void }) {
   const theme = useTheme();
   const { progress, reload } = useReviewProgress(projectId, enabled);
-  // Al volver de reseñar, la cuenta cambió.
-  useFocusEffect(reload);
+  // Al volver de reseñar, la cuenta cambió (al montar ya cargó el hook).
+  useRefreshOnFocus(reload);
 
   if (!enabled || !progress || progress.total === 0) return null;
   const pending = progress.total - progress.reviewed;

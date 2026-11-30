@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
+import { RefreshControl } from "react-native";
 
 import { Container } from "@/src/core/di/container";
 import { TOKENS } from "@/src/core/di/tokens";
@@ -165,4 +166,20 @@ test("una columna vacía lo dice con su propio mensaje", async () => {
   await screen.findByTestId("taskCard.a");
   fireEvent.press(screen.getByTestId("taskBoard.tabs.doing"));
   expect(screen.getByText("No hay tareas en progreso")).toBeTruthy();
+});
+
+test("al jalar para recargar, el indicador se enciende hasta que llega el tablero", async () => {
+  let release!: () => void;
+  const getTasks = jest
+    .fn()
+    .mockResolvedValueOnce([task({ id: "a" })])
+    .mockImplementationOnce(() => new Promise((r) => (release = () => r([task({ id: "a" }), task({ id: "n" })]))));
+  setup({ getTasks });
+  await screen.findByTestId("taskCard.a");
+  expect(screen.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(false);
+  act(() => screen.UNSAFE_getByType(RefreshControl).props.onRefresh());
+  expect(screen.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(true);
+  await act(async () => release());
+  await waitFor(() => expect(screen.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(false));
+  expect(screen.getByTestId("taskCard.n")).toBeTruthy();
 });

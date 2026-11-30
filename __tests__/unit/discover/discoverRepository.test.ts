@@ -127,4 +127,20 @@ describe("guardados", () => {
     const projects = await repo({ readSaved, readProject }).savedProjects("u");
     expect(projects.map((p) => p.id)).toEqual(["new", "old"]);
   });
+
+  test("savedProjects lee los proyectos a la vez, no uno tras otro", async () => {
+    const readSaved = async () => Array.from({ length: 6 }, (_, i) => ({ _id: `s${i}`, project_id: `p${i}`, createdAt: `2026-10-0${i + 1}T00:00:00Z` }));
+    let running = 0;
+    let peak = 0;
+    const readProject = async (id: string) => {
+      running++;
+      peak = Math.max(peak, running);
+      await new Promise((r) => setTimeout(r, 5));
+      running--;
+      return row({ _id: id });
+    };
+    const projects = await repo({ readSaved, readProject }).savedProjects("u");
+    expect(projects).toHaveLength(6);
+    expect(peak).toBe(6);
+  });
 });

@@ -63,13 +63,25 @@ export class ProfileRepositoryImpl implements ProfileRepository {
       const ids = [...new Set(userIds.filter(Boolean))];
       if (ids.length === 0) return {};
       const people: Record<string, PersonCard> = {};
-      for (const row of await this.source.readRowsOf(ids)) {
+      for (const row of await this.rowsOf(ids)) {
         const name = String(row.name ?? "").trim();
         const photo = String(row.profilePicture ?? "").trim() || null;
         if (row._owner && name) people[String(row._owner)] = { name, photo };
       }
       return people;
     });
+  }
+
+  // Una consulta para todas; sin ella (no registrada o fallida), una lectura por persona.
+  private async rowsOf(ids: string[]): Promise<Row[]> {
+    if (ids.length > 1 && this.source.readRowsByIds) {
+      try {
+        return await this.source.readRowsByIds(ids);
+      } catch {
+        // cae al camino de una lectura por persona
+      }
+    }
+    return this.source.readRowsOf(ids);
   }
 
   private requireUserId(): string {
@@ -91,6 +103,6 @@ export class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   private guard<T>(action: () => Promise<T>) {
-    return guardRoble(action, (message) => new ProfileFailure(message));
+    return guardRoble(action, (message, kind) => new ProfileFailure(message, kind === "NETWORK" || kind === "TIMEOUT" ? "NETWORK" : null));
   }
 }

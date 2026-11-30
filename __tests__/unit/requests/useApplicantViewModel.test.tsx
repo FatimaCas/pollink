@@ -33,7 +33,7 @@ function container(
     .register(TOKENS.MembersRepo, fake<MembersRepository>(members, "MembersRepo"))
     .register(TOKENS.InvitationRepo, fake<InvitationRepository>({ cancelPending: async () => 0, ...invitations }, "InvitationRepo"))
     .register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getProfileOf: async (id) => profile({ userId: id, name: "Ana Ruiz" }), ...profiles }, "ProfileRepo"))
-    .register(TOKENS.TrustRepo, fake<TrustRepository>({ getTrustMetricsOf: async () => NO_TRUST, ...trust }, "TrustRepo"))
+    .register(TOKENS.TrustRepo, fake<TrustRepository>({ getTrustMetricsOf: async () => NO_TRUST, getCommitmentScores: async () => ({}), ...trust }, "TrustRepo"))
     .register(TOKENS.ProjectRepo, fake<ProjectRepository>({ getProject: async () => null }, "ProjectRepo"));
 }
 function wrap(c: Container) {
@@ -43,6 +43,45 @@ function wrap(c: Container) {
 }
 
 describe("useApplicantViewModel", () => {
+  test("aceptar le pasa al repositorio quién decide, y si no es el creador no se agrega a nadie", async () => {
+    const ensureAcceptable = jest.fn().mockRejectedValue(new Error("Solo el creador del proyecto resuelve las solicitudes."));
+    const addMember = jest.fn();
+    const c = container({ requestById: async () => joinRequest(), ensureAcceptable }, { addMember });
+    const { result } = renderHook(() => useApplicantViewModel("r1"), { wrapper: wrap(c) });
+    await waitFor(() => expect(result.current.request).not.toBeNull());
+    let ok = true;
+    await act(async () => { ok = await result.current.decide(true); });
+    expect(ok).toBe(false);
+    expect(ensureAcceptable).toHaveBeenCalledWith("r1", "u_owner");
+    expect(addMember).not.toHaveBeenCalled();
+    expect(result.current.error).toMatch(/Solo el creador/);
+  });
+
+  test("dos toques seguidos en «aceptar» resuelven una sola vez", async () => {
+    let release!: () => void;
+    const decide = jest.fn(() => new Promise<ReturnType<typeof joinRequest>>((r) => (release = () => r(joinRequest({ state: "accepted" })))));
+    const addMember = jest.fn().mockResolvedValue({});
+    const c = container(
+      { requestById: async () => joinRequest(), ensureAcceptable: async () => joinRequest(), decide, cancelPending: async () => 0 },
+      { addMember },
+    );
+    const { result } = renderHook(() => useApplicantViewModel("r1"), { wrapper: wrap(c) });
+    await waitFor(() => expect(result.current.request).not.toBeNull());
+    let first!: Promise<boolean>;
+    let second = true;
+    await act(async () => {
+      first = result.current.decide(true);
+      second = await result.current.decide(true);
+    });
+    expect(second).toBe(false);
+    await act(async () => {
+      release();
+      await first;
+    });
+    expect(decide).toHaveBeenCalledTimes(1);
+    expect(addMember).toHaveBeenCalledTimes(1);
+  });
+
   test("aceptar: comprueba, agrega al miembro, marca la solicitud y cancela solicitudes e invitaciones pendientes, en ese orden", async () => {
     const calls: string[] = [];
     const decided = joinRequest({ state: "accepted", reviewedBy: "u_owner" });
@@ -188,7 +227,7 @@ describe("useJoinRequestsViewModel", () => {
       {},
       {
         profiles: { getProfileOf: async (id) => profile({ userId: id, name: id === "u_ana" ? "Ana Ruiz" : "" }) },
-        trust: { getTrustMetricsOf: async (id) => (id === "u_ana" ? { ...NO_TRUST, commitment: 75, hasHistory: true } : NO_TRUST) },
+        trust: { getCommitmentScores: async () => ({ u_ana: 75 }) },
       },
     );
     const { result } = renderHook(() => useJoinRequestsViewModel("p1"), { wrapper: wrap(c) });
@@ -208,7 +247,7 @@ describe("useJoinRequestsViewModel", () => {
       { requestsForProject: async () => list },
       {},
       {},
-      { profiles: { getProfileOf: async () => { throw new Error("x"); } }, trust: { getTrustMetricsOf: async () => { throw new Error("x"); } } },
+      { profiles: { getProfileOf: async () => { throw new Error("x"); } }, trust: { getCommitmentScores: async () => { throw new Error("x"); } } },
     );
     const { result } = renderHook(() => useJoinRequestsViewModel("p1"), { wrapper: wrap(c) });
     await waitFor(() => expect(result.current.summaryOf(list[0])).toEqual({ profile: null, commitment: null }));
@@ -224,5 +263,36 @@ describe("useJoinRequestsViewModel", () => {
     act(() => result.current.reload());
     await waitFor(() => expect(result.current.requests).toHaveLength(1));
     expect(result.current.error).toBeNull();
+  });
+});
+
+describe("useJoinRequestsViewModel: confianza de los aplicantes", () => {
+  test("pide el compromiso de todos con una sola llamada, no una por aplicante", async () => {
+    const getCommitmentScores = jest.fn().mockResolvedValue({ u_ana: 75, u_beto: 40 });
+    const getTrustMetricsOf = jest.fn();
+    const c = container(
+      { requestsForProject: async () => [joinRequest({ id: "r1", userId: "u_ana" }), joinRequest({ id: "r2", userId: "u_beto" }), joinRequest({ id: "r3", userId: "u_ana" })] },
+      {},
+      {},
+      { trust: { getCommitmentScores, getTrustMetricsOf } },
+    );
+    const { result } = renderHook(() => useJoinRequestsViewModel("p1"), { wrapper: wrap(c) });
+    await waitFor(() => expect(result.current.summaryOf(result.current.requests[0])?.commitment).toBe(75));
+    await waitFor(() => expect(result.current.summaryOf(result.current.requests[1])?.commitment).toBe(40));
+    expect(getCommitmentScores).toHaveBeenCalledTimes(1);
+    expect(getCommitmentScores).toHaveBeenCalledWith(["u_ana", "u_beto"]);
+    expect(getTrustMetricsOf).not.toHaveBeenCalled();
+  });
+
+  test("quien no tiene historial queda sin compromiso (no 0)", async () => {
+    const c = container(
+      { requestsForProject: async () => [joinRequest({ id: "r1", userId: "u_nuevo" })] },
+      {},
+      {},
+      { trust: { getCommitmentScores: async () => ({}) } },
+    );
+    const { result } = renderHook(() => useJoinRequestsViewModel("p1"), { wrapper: wrap(c) });
+    await waitFor(() => expect(result.current.summaryOf(result.current.requests[0])).toBeTruthy());
+    expect(result.current.summaryOf(result.current.requests[0])?.commitment).toBeNull();
   });
 });

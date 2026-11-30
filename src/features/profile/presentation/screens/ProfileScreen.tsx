@@ -1,8 +1,9 @@
 import { useNavigation } from "@react-navigation/native";
-import React, { useEffect } from "react";
+import React, { useCallback } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { Button, useTheme } from "react-native-paper";
 
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { TabHeader } from "@/src/core/components/TabHeader";
 import { AccountPanel } from "@/src/features/auth/presentation/components/AccountPanel";
@@ -30,14 +31,11 @@ export default function ProfileScreen() {
 
   // Al volver a la pestaña (p. ej. de editar el perfil o de terminar una
   // tarea) se vuelven a leer el perfil y los indicadores.
-  useEffect(
-    () =>
-      navigation.addListener("focus", () => {
-        reload();
-        reloadTrust();
-      }),
-    [navigation, reload, reloadTrust],
-  );
+  const refresh = useCallback(() => {
+    reload();
+    reloadTrust();
+  }, [reload, reloadTrust]);
+  useRefreshOnFocus(refresh);
 
   const shell = (body: React.ReactNode) => (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>

@@ -5,7 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { Button, Text, TouchableRipple, useTheme } from "react-native-paper";
 
 import { radius, spacing } from "@/src/theme/tokens";
-import { RemoteImage } from "./RemoteImage";
+import { RemoteImage } from "@/src/core/components/RemoteImage";
 
 // Campo de foto: muestra la elegida (`localUri`, aún sin subir) o la guardada
 // (`savedRef`, un `fileId`), y deja elegir otra o quitarla.

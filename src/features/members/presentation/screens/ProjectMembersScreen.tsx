@@ -1,8 +1,9 @@
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import React, { useCallback, useRef, useState } from "react";
+import { useNavigation } from "@react-navigation/native";
+import React, { useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { Button, Icon, IconButton, Text, TouchableRipple, useTheme } from "react-native-paper";
 
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { ConfirmDialog, ConfirmRequest } from "@/src/core/components/ConfirmDialog";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { PersonAvatar } from "@/src/core/components/PersonAvatar";
@@ -23,14 +24,7 @@ export function ProjectMembersTab({ projectId }: { projectId: string }) {
   const vm = useProjectMembersViewModel(projectId);
   // Al volver de un perfil (donde se puede quitar a alguien) la lista pudo
   // cambiar: se relee (la primera vez ya la cargó el view model).
-  const firstFocus = useRef(true);
-  const { reload } = vm;
-  useFocusEffect(
-    useCallback(() => {
-      if (firstFocus.current) firstFocus.current = false;
-      else reload();
-    }, [reload]),
-  );
+  useRefreshOnFocus(vm.reload);
   const follow = useFollowToggle(vm.members.map((m) => m.userId));
 
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
@@ -61,7 +55,7 @@ export function ProjectMembersTab({ projectId }: { projectId: string }) {
         data={vm.members}
         keyExtractor={(member) => member.userId}
         contentContainerStyle={styles.list}
-        refreshing={false}
+        refreshing={vm.refreshing}
         onRefresh={vm.reload}
         ItemSeparatorComponent={Separator}
         ListHeaderComponent={

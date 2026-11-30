@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useScopedState } from "@/src/core/hooks/useScopedState";
 
 import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
@@ -17,15 +18,21 @@ export function useMyProfileViewModel() {
   const userId = hasAccount ? (user?.userId ?? null) : null;
   const name = user?.name ?? "";
 
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(userId !== null);
-  const [error, setError] = useState<string | null>(null);
+  // Todo lo leído pertenece a una cuenta: si la sesión cambia con la pestaña
+  // ya montada (invitado → cuenta, o de una cuenta a otra), vuelve a «cargando»
+  // en vez de enseñar el perfil anterior o un error que no es.
+  const [state, setState] = useScopedState<{ profile: UserProfile | null; loading: boolean; error: string | null }>(userId, {
+    profile: null,
+    loading: true,
+    error: null,
+  });
+  const { profile, loading, error } = state;
 
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => {
-    setLoading(true);
+    setState((s) => ({ ...s, loading: true }));
     setVersion((v) => v + 1);
-  }, []);
+  }, [setState]);
 
   useEffect(() => {
     if (!userId) return;
@@ -35,18 +42,17 @@ export function useMyProfileViewModel() {
         await repo.ensureMyProfile(name);
         const mine = await repo.getMyProfile();
         if (cancelled) return;
-        setProfile(mine);
-        setError(null);
+        setState((s) => ({ ...s, profile: mine, error: null }));
       } catch (e) {
-        if (!cancelled) setError(messageOf(e));
+        if (!cancelled) setState((s) => ({ ...s, error: messageOf(e) }));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setState((s) => ({ ...s, loading: false }));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [repo, userId, name, version]);
+  }, [repo, userId, name, version, setState]);
 
   const needsAccount = userId === null;
   // Lo leído con otra cuenta no se muestra a quien ya no la tiene.

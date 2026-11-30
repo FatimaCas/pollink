@@ -1,9 +1,10 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
 
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { SegmentedTabs } from "@/src/core/components/SegmentedTabs";
 import type { RootStackParamList } from "@/src/navigation/types";
@@ -26,7 +27,7 @@ export default function CollaborationRequestsScreen() {
   const [tab, setTab] = useState<Tab>("pending");
 
   // Al volver de resolver una, la lista se vuelve a leer.
-  useEffect(() => navigation.addListener("focus", reload), [navigation, reload]);
+  useRefreshOnFocus(reload);
 
   if (vm.loading) return <ActivityIndicator style={styles.center} testID={CollaborationRequestsScreen.loadingKey} />;
 
@@ -95,7 +96,7 @@ export default function CollaborationRequestsScreen() {
         data={shown}
         keyExtractor={(request) => request.id}
         contentContainerStyle={styles.list}
-        refreshing={false}
+        refreshing={vm.refreshing}
         onRefresh={vm.reload}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { useReloadable } from "@/src/core/hooks/useReloadable";
 import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
@@ -39,8 +40,7 @@ export function useInvitationsViewModel() {
   // La invitación que se está respondiendo (para bloquear sus botones).
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const [version, setVersion] = useState(0);
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const { version, reload, refreshing, settled } = useReloadable();
 
   useEffect(() => {
     if (!userId) return;
@@ -58,13 +58,16 @@ export function useInvitationsViewModel() {
       } catch (e) {
         if (!cancelled) setError(messageOf(e));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          settled();
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [invitations, projects, userId, version]);
+  }, [invitations, projects, userId, version, settled]);
 
   const drop = (id: string) => setItems((current) => current.filter((i) => i.invitation.id !== id));
 
@@ -118,6 +121,7 @@ export function useInvitationsViewModel() {
 
   const needsAccount = userId === null;
   return {
+    refreshing,
     needsAccount,
     items: needsAccount ? [] : items,
     loading: needsAccount ? false : loading,

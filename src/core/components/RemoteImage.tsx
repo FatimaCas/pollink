@@ -2,8 +2,8 @@ import { Image, ImageStyle } from "expo-image";
 import React, { useRef } from "react";
 import { StyleProp } from "react-native";
 
-import { isDirectUrl } from "../../domain/fileRef";
-import { useFileUrl } from "../hooks/useFileUrl";
+import { isDirectUrl } from "@/src/core/utils/fileRef";
+import { useFileUrl } from "@/src/core/hooks/useFileUrl";
 
 // Una imagen guardada en el bucket (`ref` = `fileId`). Pide el enlace al
 // mostrarla y, si la descarga falla porque venció, pide otro una vez. El caché

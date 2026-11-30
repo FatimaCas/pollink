@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
@@ -7,7 +7,7 @@ import { messageOf } from "@/src/core/utils/formatters";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
 import { FileRepository, ImageToUpload } from "@/src/features/files/domain/repositories/FileRepository";
 import { pickImage } from "@/src/features/files/presentation/pickImage";
-import { isDirectUrl } from "@/src/features/files/domain/fileRef";
+import { isDirectUrl } from "@/src/core/utils/fileRef";
 import { JoinRequestRepository } from "@/src/features/requests/domain/repositories/JoinRequestRepository";
 import { cleanLabels, draftError, isOpen, isOwnedBy, Project, ProjectDraft } from "../../domain/entities/Project";
 import { ProjectRepository } from "../../domain/repositories/ProjectRepository";
@@ -18,6 +18,12 @@ const ALREADY_THERE: Record<LabelField, string> = {
   jobs: "Esa carrera ya está en la lista.",
   skills: "Ese conocimiento ya está en la lista.",
 };
+
+const sameDraft = (a: ProjectDraft, b: ProjectDraft) =>
+  a.title === b.title &&
+  a.description === b.description &&
+  a.jobs.join("\n") === b.jobs.join("\n") &&
+  a.skills.join("\n") === b.skills.join("\n");
 
 const draftOf = (project: Project): ProjectDraft => ({
   title: project.title,
@@ -49,6 +55,11 @@ export function useProjectInfoViewModel(projectId: string) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
 
+  // Lo último que el servidor dijo, ya como borrador: sirve para saber si la
+  // persona tiene cambios sin guardar. Recargar al volver a la pantalla no debe
+  // pisarlos.
+  const baseline = useRef<ProjectDraft | null>(null);
+
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -67,7 +78,12 @@ export function useProjectInfoViewModel(projectId: string) {
         const pending = isOwnedBy(found, userId) ? await requests.pendingCount(projectId).catch(() => 0) : 0;
         if (cancelled) return;
         setProject(found);
-        setDraft(draftOf(found));
+        const fresh = draftOf(found);
+        const previous = baseline.current;
+        baseline.current = fresh;
+        // Con cambios sin guardar (el borrador ya no es lo que había) se conserva
+        // lo que la persona escribió; si no, se pone lo nuevo del servidor.
+        setDraft((current) => (previous !== null && !sameDraft(current, previous) ? current : fresh));
         setPendingRequests(pending);
         setError(null);
       } catch (e) {
@@ -125,7 +141,10 @@ export function useProjectInfoViewModel(projectId: string) {
   const discard = () => {
     setNewPhoto(null);
     setPhotoRemoved(false);
-    if (project) setDraft(draftOf(project));
+    if (project) {
+      baseline.current = draftOf(project);
+      setDraft(draftOf(project));
+    }
     setSaveError(null);
   };
 
@@ -152,6 +171,7 @@ export function useProjectInfoViewModel(projectId: string) {
       setNewPhoto(null);
       setPhotoRemoved(false);
       setProject(updated);
+      baseline.current = draftOf(updated);
       setDraft(draftOf(updated));
       show("Guardamos los cambios del proyecto.");
       return true;
@@ -172,6 +192,7 @@ export function useProjectInfoViewModel(projectId: string) {
     try {
       const closed = await projects.closeProject(projectId);
       setProject(closed);
+      baseline.current = draftOf(closed);
       setDraft(draftOf(closed));
       setSaveError(null);
       show(`«${closed.title}» ya no recibe solicitudes ni invitaciones.`);

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { useReloadable } from "@/src/core/hooks/useReloadable";
 import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
 import { messageOf } from "@/src/core/utils/formatters";
@@ -34,9 +35,8 @@ export function useJoinRequestsViewModel(projectId: string) {
   const [projectTitle, setProjectTitle] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
+  const { version, reload, refreshing, settled } = useReloadable();
 
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,13 +46,18 @@ export function useJoinRequestsViewModel(projectId: string) {
         if (cancelled) return;
         setRequests(loaded);
         setError(null);
-        // Los datos de cada aplicante llegan solos; la lista ya se puede ver.
-        for (const userId of new Set(loaded.map((r) => r.userId))) {
-          void Promise.allSettled([profiles.getProfileOf(userId), trust.getTrustMetricsOf(userId)]).then(([p, t]) => {
+        // Los datos de cada aplicante llegan solos; la lista ya se puede ver. El
+        // compromiso de todos sale de una sola lectura (dos consultas en total,
+        // no dos por aplicante); si falla, la lista se muestra sin él.
+        const userIds = [...new Set(loaded.map((r) => r.userId))];
+        const scores = trust.getCommitmentScores(userIds);
+        for (const userId of userIds) {
+          void Promise.allSettled([profiles.getProfileOf(userId), scores]).then(([p, t]) => {
             if (cancelled) return;
             const summary: ApplicantSummary = {
               profile: p.status === "fulfilled" ? p.value : null,
-              commitment: t.status === "fulfilled" ? t.value.commitment : null,
+              // Quien no tiene historial no aparece: sin dato, no 0.
+              commitment: t.status === "fulfilled" ? (t.value[userId] ?? null) : null,
             };
             setSummaries((prev) => ({ ...prev, [userId]: summary }));
           });
@@ -60,13 +65,16 @@ export function useJoinRequestsViewModel(projectId: string) {
       } catch (e) {
         if (!cancelled) setError(messageOf(e));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          settled();
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [repo, profiles, trust, projectId, version]);
+  }, [repo, profiles, trust, projectId, version, settled]);
 
   // El título es un adorno: si no se puede leer, la cabecera no lo muestra.
   useEffect(() => {
@@ -95,6 +103,7 @@ export function useJoinRequestsViewModel(projectId: string) {
   const resolved = requests.filter((r) => !isPending(r));
 
   return {
+    refreshing,
     requests,
     pending,
     resolved,

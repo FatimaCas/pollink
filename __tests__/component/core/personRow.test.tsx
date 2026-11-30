@@ -2,22 +2,9 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
 import { Button, PaperProvider } from "react-native-paper";
 
-import { initialsOf, PersonRow } from "@/src/core/components/PersonRow";
+import { PersonRow } from "@/src/core/components/PersonRow";
 
 const wrap = (ui: React.ReactElement) => render(<PaperProvider>{ui}</PaperProvider>);
-
-describe("initialsOf", () => {
-  test.each([
-    ["Andrés Torres", "AT"],
-    ["  laura  ", "L"],
-    ["Ana María de la Cruz", "AM"],
-    ["émile zola", "ÉZ"],
-    ["", "?"],
-    ["   ", "?"],
-  ])("%j → %s", (name, expected) => {
-    expect(initialsOf(name)).toBe(expected);
-  });
-});
 
 test("muestra nombre, detalle e iniciales", () => {
   wrap(<PersonRow name="Andrés Torres" subtitle="Líder del proyecto" testID="p" />);

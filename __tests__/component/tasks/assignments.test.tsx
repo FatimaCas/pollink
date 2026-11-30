@@ -144,3 +144,14 @@ test("cada miembro dice cuánto tiene en curso y terminado", async () => {
   setup({ getTasks: async () => [task({ id: "t1", status: "doing", assigneeId: "u2" }), task({ id: "t2", status: "done", assigneeId: "u2" }), task({ id: "t3", status: "done", assigneeId: "u2" })] });
   expect(await screen.findByText("1 en curso · 2 terminadas")).toBeTruthy();
 });
+
+test("con un equipo grande solo monta las primeras tarjetas de miembros (lista virtualizada)", async () => {
+  const many = Array.from({ length: 80 }, (_, i) => ({ userId: `m${i}`, role: "collaborator" as const, joinedAt: null }));
+  setup({ getTasks: async () => [] }, many);
+  expect(await screen.findByTestId("assignments.section.m0")).toBeTruthy();
+  // Antes eran las 80 tarjetas montadas de golpe dentro de un ScrollView.
+  const mounted = screen.queryAllByTestId(/^assignments\.section\./).length;
+  expect(mounted).toBeGreaterThan(0);
+  expect(mounted).toBeLessThan(40);
+  expect(screen.queryByTestId("assignments.section.m79")).toBeNull();
+});

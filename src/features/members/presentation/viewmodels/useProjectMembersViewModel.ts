@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { useReloadable } from "@/src/core/hooks/useReloadable";
 import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
 import { messageOf } from "@/src/core/utils/formatters";
@@ -25,8 +26,7 @@ export function useProjectMembersViewModel(projectId: string) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [version, setVersion] = useState(0);
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const { version, reload, refreshing, settled } = useReloadable();
 
   useEffect(() => {
     let cancelled = false;
@@ -47,13 +47,16 @@ export function useProjectMembersViewModel(projectId: string) {
       } catch (e) {
         if (!cancelled) setError(messageOf(e));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          settled();
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [repo, profiles, projectId, version]);
+  }, [repo, profiles, projectId, version, settled]);
 
   const userId = currentUser()?.userId ?? null;
   const me = members.find((m) => m.userId === userId);
@@ -102,5 +105,5 @@ export function useProjectMembersViewModel(projectId: string) {
 
   const careerOf = (member: ProjectMember): string | null => careers[member.userId] ?? null;
 
-  return { members, loading, error, reload, userId, nameOf, photoOf: (member: ProjectMember) => photoOf(member.userId), careerOf, canLeave, canRemove, leave, remove };
+  return { members, loading, refreshing, error, reload, userId, nameOf, photoOf: (member: ProjectMember) => photoOf(member.userId), careerOf, canLeave, canRemove, leave, remove };
 }

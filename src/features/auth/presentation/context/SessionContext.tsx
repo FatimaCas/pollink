@@ -3,7 +3,6 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { TOKENS } from "@/src/core/di/tokens";
 import { useInject } from "@/src/core/di/DIProvider";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
-import { goToLogin } from "@/src/navigation/navigationRef";
 import { AuthFailure, AuthFailureCode } from "../../domain/AuthFailure";
 import { AppUser } from "../../domain/entities/AppUser";
 import { AuthRepository } from "../../domain/repositories/AuthRepository";
@@ -16,9 +15,6 @@ export type SessionViewModel = {
   // `false` mientras se recupera la sesión guardada (el splash sigue visible).
   ready: boolean;
   user: AppUser | null;
-  busy: boolean;
-  error: string | null;
-  clearError: () => void;
   // El `code` del último fallo, leído al momento (no el del último render).
   lastFailureCode: () => AuthFailureCode | null;
 
@@ -39,7 +35,8 @@ export type SessionViewModel = {
   login: (email: string, password: string) => Promise<boolean>;
   register: (form: AccountForm) => Promise<boolean>;
   upgrade: (form: AccountForm) => Promise<boolean>;
-  logout: () => Promise<void>;
+  // `false` si no se pudo cerrar (se avisa con un snackbar y la sesión sigue).
+  logout: () => Promise<boolean>;
 
   // El usuario de ahora mismo. Para las acciones que lo necesitan justo después
   // de `ensureWritableSession`, antes de que el estado nuevo llegue al render.
@@ -53,11 +50,32 @@ export type SessionViewModel = {
   ensureWritableSession: () => Promise<boolean>;
 };
 
+// Lo que solo necesitan las pantallas de entrar y crear cuenta. Va en otro
+// contexto a propósito: `busy` y `error` cambian en cada intento de login, y en
+// el mismo contexto de la sesión harían re-renderizar toda la app (cada pantalla
+// que lee quién es el usuario).
+export type AuthFormViewModel = {
+  busy: boolean;
+  error: string | null;
+  clearError: () => void;
+};
+
 const SessionContext = createContext<SessionViewModel | undefined>(undefined);
+const AuthFormContext = createContext<AuthFormViewModel | undefined>(undefined);
+
+// A dónde manda la sesión a la persona. El proveedor no conoce la navegación:
+// la app se la entrega (`App.tsx`) y las pruebas pasan la suya o ninguna.
+export interface SessionNavigation {
+  // Una acción exige cuenta: se abre Login encima de lo que está viendo.
+  goToLogin: () => void;
+  // La sesión caducó: se deja Inicio y Login, sin pantallas de la sesión anterior.
+  resetToLogin: () => void;
+}
+const NO_NAVIGATION: SessionNavigation = { goToLogin: () => {}, resetToLogin: () => {} };
 
 // Quién está dentro. Vive toda la vida de la app: el catálogo es público, así
 // que la sesión es un dato transversal y no el dueño de una pantalla.
-export function SessionProvider({ children }: { children: React.ReactNode }) {
+export function SessionProvider({ children, navigation = NO_NAVIGATION }: { children: React.ReactNode; navigation?: SessionNavigation }) {
   const auth = useInject<AuthRepository>(TOKENS.AuthRepo);
   const snackbar = useSnackbar();
 
@@ -66,6 +84,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guestName, setGuestNameState] = useState<string | null>(null);
+
+  // La navegación se lee de aquí para que los efectos no se reinicien si la
+  // app pasa un objeto nuevo.
+  const navRef = useRef(navigation);
+  useEffect(() => {
+    navRef.current = navigation;
+  }, [navigation]);
 
   // Las acciones leen el usuario de aquí y no del estado: así no se quedan con
   // uno viejo entre renders.
@@ -94,7 +119,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setGuestNameState(null);
       snackbar("Tu sesión caducó. Vuelve a entrar.", { error: true });
-      goToLogin();
+      navRef.current.resetToLogin();
     });
     return () => {
       active = false;
@@ -175,15 +200,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    await auth.logout();
+    try {
+      await auth.logout();
+    } catch (e) {
+      snackbar(e instanceof AuthFailure ? e.message : "No pudimos cerrar la sesión. Intenta de nuevo.", { error: true });
+      return false;
+    }
     setUser(null);
     setGuestNameState(null);
-  }, [auth, setUser]);
+    return true;
+  }, [auth, setUser, snackbar]);
 
   const ensureLoggedIn = useCallback(() => {
     const u = userRef.current;
     if (u && !u.isAnonymous) return true;
-    goToLogin();
+    navRef.current.goToLogin();
     return false;
   }, []);
 
@@ -219,9 +250,6 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     () => ({
       ready,
       user,
-      busy,
-      error,
-      clearError,
       lastFailureCode: () => lastCodeRef.current,
       isLoggedIn: user != null,
       isGuest,
@@ -238,10 +266,23 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       ensureLoggedIn,
       ensureWritableSession,
     }),
-    [ready, user, busy, error, clearError, isGuest, guestName, setGuestName, login, register, upgrade, logout, ensureLoggedIn, ensureWritableSession],
+    [ready, user, isGuest, guestName, setGuestName, login, register, upgrade, logout, ensureLoggedIn, ensureWritableSession],
   );
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  const form = useMemo<AuthFormViewModel>(() => ({ busy, error, clearError }), [busy, error, clearError]);
+
+  return (
+    <SessionContext.Provider value={value}>
+      <AuthFormContext.Provider value={form}>{children}</AuthFormContext.Provider>
+    </SessionContext.Provider>
+  );
+}
+
+// El estado del formulario de entrar o crear cuenta (`busy`, `error`).
+export function useAuthForm() {
+  const ctx = useContext(AuthFormContext);
+  if (!ctx) throw new Error("useAuthForm must be used inside SessionProvider");
+  return ctx;
 }
 
 export function useSession() {

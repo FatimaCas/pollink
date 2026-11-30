@@ -6,8 +6,9 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { Button, IconButton, Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { EmptyState } from "@/src/core/components/EmptyState";
-import { RemoteImage } from "@/src/features/files/presentation/components/RemoteImage";
+import { RemoteImage } from "@/src/core/components/RemoteImage";
 import { ApplyToProject } from "@/src/features/requests/presentation/components/ApplyToProject";
 import type { RootStackParamList } from "@/src/navigation/types";
 import { radius, spacing } from "@/src/theme/tokens";
@@ -57,7 +58,7 @@ export default function ProjectDetailScreen() {
   const hasProject = project !== null;
 
   // Al volver (de «Solicitud enviada», de responder una invitación) la relación cambia.
-  useEffect(() => navigation.addListener("focus", reload), [navigation, reload]);
+  useRefreshOnFocus(reload);
 
   useLayoutEffect(() => {
     navigation.setOptions({

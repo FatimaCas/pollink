@@ -45,6 +45,26 @@ export class ProjectInMemoryDataSource implements ProjectDataSource {
     if (index >= 0) rows.splice(index, 1);
   }
 
+  async readProjectsByIds(projectIds: string[]) {
+    await this.data.delay();
+    return this.data
+      .table(TABLES.project)
+      .filter((r) => projectIds.includes(String(r._id)))
+      .map((r) => ({ ...r }));
+  }
+
+  async readMemberCounts(projectIds: string[]) {
+    await this.data.delay();
+    // Lo mismo que `conteo_miembros_activos.sql`: personas distintas con estancia activa.
+    const people = new Map<string, Set<string>>();
+    for (const m of this.data.table(TABLES.projectMember)) {
+      const projectId = String(m.project_id);
+      if (m.status !== "active" || !projectIds.includes(projectId)) continue;
+      people.set(projectId, (people.get(projectId) ?? new Set()).add(String(m.user_id)));
+    }
+    return [...people].map(([project_id, users]) => ({ project_id, member_count: users.size }));
+  }
+
   async readMembers(filters?: Row) {
     await this.data.delay();
     return this.data

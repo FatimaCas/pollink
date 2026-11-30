@@ -61,7 +61,7 @@ function containerWith(
     .register(TOKENS.InvitationRepo, fake<InvitationRepository>({ cancelPending: async () => 0 }, "InvitationRepo"))
     .register(TOKENS.DiscoverRepo, fake<DiscoverRepository>(discover, "DiscoverRepo"))
     .register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getProfileOf: async (id) => (id === "u_ana" ? ANA : profile({ userId: id, name: "" })), ...profiles }, "ProfileRepo"))
-    .register(TOKENS.TrustRepo, fake<TrustRepository>({ getTrustMetricsOf: async () => trust }, "TrustRepo"))
+    .register(TOKENS.TrustRepo, fake<TrustRepository>({ getTrustMetricsOf: async () => trust, getCommitmentScores: async (ids) => Object.fromEntries(ids.filter((id) => id === "u_ana").map((id) => [id, trust.commitment ?? 0])) }, "TrustRepo"))
     .register(TOKENS.ProjectRepo, fake<ProjectRepository>({ getProject: async () => ({ title: "Fresitas" }) as never, getProjectsOfPerson: async () => [] }, "ProjectRepo"));
 }
 

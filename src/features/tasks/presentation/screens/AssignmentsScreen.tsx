@@ -1,11 +1,12 @@
 import { useNavigation } from "@react-navigation/native";
 import React, { useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { Button, Icon, Text, TouchableRipple, useTheme } from "react-native-paper";
 
 import { ConfirmDialog, ConfirmRequest } from "@/src/core/components/ConfirmDialog";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { PersonAvatar } from "@/src/core/components/PersonAvatar";
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { ProgressTrack } from "@/src/core/components/ProgressTrack";
 import { radius, spacing } from "@/src/theme/tokens";
 import { ProjectTask } from "../../domain/entities/ProjectTask";
@@ -21,6 +22,9 @@ export function AssignmentsTab({ projectId }: { projectId: string }) {
   const theme = useTheme();
   const navigation = useNavigation();
   const vm = useAssignmentsViewModel(projectId);
+  // Al volver del detalle de una tarea (que se pudo terminar o reasignar allá)
+  // las asignaciones cambiaron: se releen. Antes quedaban viejas.
+  useRefreshOnFocus(vm.reload);
   // El paso del flujo de asignar: nada, elegir tarea o elegir persona.
   const [picking, setPicking] = useState<"task" | ProjectTask | null>(null);
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
@@ -66,8 +70,11 @@ export function AssignmentsTab({ projectId }: { projectId: string }) {
 
   const myDoing = vm.mine?.doing ?? [];
 
-  return (
-    <ScrollView style={{ backgroundColor: theme.colors.background }} contentContainerStyle={styles.list} testID="assignments.screen">
+  // Lo de arriba (asignar, «Mis tareas», título del equipo) es la cabecera de la
+  // lista: lo que crece con el equipo son las tarjetas de miembros, que van como
+  // filas virtualizadas.
+  const header = (
+    <View style={styles.header}>
       {vm.canAssign ? (
         picking === null ? (
           <View style={[cardStyle, styles.assignCard]}>
@@ -165,44 +172,58 @@ export function AssignmentsTab({ projectId }: { projectId: string }) {
           Equipo
         </Text>
       ) : null}
+    </View>
+  );
 
-      {vm.sections.map(({ member, doing, done }) => {
+  const renderSection = ({ item: { member, doing, done } }: { item: (typeof vm.sections)[number] }) => {
         const name = vm.nameOf(member.userId);
-        const total = doing.length + done.length;
-        return (
-          <View key={member.userId} style={[cardStyle, styles.block]} testID={`assignments.section.${member.userId}`}>
-            <View style={styles.personRow}>
-              <PersonAvatar name={name} photo={vm.photoOf(member.userId)} size={40} />
-              <View style={styles.flex}>
-                <Text variant="titleMedium" style={styles.bold} numberOfLines={1} testID={`assignments.person.${member.userId}.name`}>
-                  {name}
-                </Text>
-                <Text variant="bodySmall" style={muted}>
-                  {doing.length} en curso · {done.length} terminada{done.length === 1 ? "" : "s"}
-                </Text>
-              </View>
+      const total = doing.length + done.length;
+      return (
+        <View key={member.userId} style={[cardStyle, styles.block]} testID={`assignments.section.${member.userId}`}>
+          <View style={styles.personRow}>
+            <PersonAvatar name={name} photo={vm.photoOf(member.userId)} size={40} />
+            <View style={styles.flex}>
+              <Text variant="titleMedium" style={styles.bold} numberOfLines={1} testID={`assignments.person.${member.userId}.name`}>
+                {name}
+              </Text>
+              <Text variant="bodySmall" style={muted}>
+                {doing.length} en curso · {done.length} terminada{done.length === 1 ? "" : "s"}
+              </Text>
             </View>
-            {total > 0 ? <ProgressTrack progress={done.length / total} color={theme.colors.onSurface} /> : null}
-
-            <Text variant="labelLarge" style={[styles.subheading, muted]}>
-              EN CURSO
-            </Text>
-            {taskList(doing, "Nada en curso.", `doing.${member.userId}`)}
-            <Text variant="labelLarge" style={[styles.subheading, muted]}>
-              TERMINADAS
-            </Text>
-            {taskList(done, "Nada terminado.", `done.${member.userId}`)}
           </View>
-        );
-      })}
+          {total > 0 ? <ProgressTrack progress={done.length / total} color={theme.colors.onSurface} /> : null}
+
+          <Text variant="labelLarge" style={[styles.subheading, muted]}>
+            EN CURSO
+          </Text>
+          {taskList(doing, "Nada en curso.", `doing.${member.userId}`)}
+          <Text variant="labelLarge" style={[styles.subheading, muted]}>
+            TERMINADAS
+          </Text>
+          {taskList(done, "Nada terminado.", `done.${member.userId}`)}
+        </View>
+      );
+  };
+
+  return (
+    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
+      <FlatList
+        data={vm.sections}
+        keyExtractor={(section) => section.member.userId}
+        renderItem={renderSection}
+        ListHeaderComponent={header}
+        contentContainerStyle={styles.list}
+        testID="assignments.screen"
+      />
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} testID="assignments.confirm" />
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   center: { marginTop: spacing.xl },
   list: { padding: spacing.gutter, gap: spacing.md, paddingBottom: spacing.xl },
+  header: { gap: spacing.md },
   card: { borderWidth: 1, borderRadius: radius.md, padding: spacing.lg },
   assignCard: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   badge: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },

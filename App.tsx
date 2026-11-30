@@ -19,14 +19,14 @@ import { PaperProvider } from "react-native-paper";
 import { Container } from "./src/core/di/container";
 import { DIProvider } from "./src/core/di/DIProvider";
 import { SnackbarProvider } from "./src/core/feedback/SnackbarProvider";
-import { MissingConfigScreen } from "./src/core/roble/MissingConfigScreen";
+import { MissingConfigScreen } from "./src/core/components/MissingConfigScreen";
 import { DummyData } from "./src/core/data/dummyData";
 import { seedLocalData } from "./src/core/data/localSeed";
 import { createLocalContainer } from "./src/core/di/localContainer";
 import { missingRobleConfig, useLocalData } from "./src/core/roble/robleConfig";
 import { SessionProvider, useSession } from "./src/features/auth/presentation/context/SessionContext";
 import { useNavigationPersistence } from "./src/navigation/navigationPersistence";
-import { navigationRef } from "./src/navigation/navigationRef";
+import { goToLogin, navigationRef, resetToLogin } from "./src/navigation/navigationRef";
 import RootNavigator from "./src/navigation/RootNavigator";
 import { navigationFonts, themeFor } from "./src/theme/theme";
 
@@ -57,6 +57,9 @@ export default function App() {
   if (!seeded) return null;
   return <AppRoot container={localContainer} />;
 }
+
+// A dónde manda la sesión a la persona (un objeto estable, fuera del render).
+const sessionNavigation = { goToLogin, resetToLogin };
 
 // `container` lets tests swap the Roble data sources for fakes.
 // `persistNavigation`: las pruebas lo apagan para que una no herede la
@@ -124,7 +127,7 @@ export function AppRoot({ container, persistNavigation = true }: { container?: C
       <DIProvider container={container}>
         <PaperProvider theme={theme}>
           <SnackbarProvider>
-            <SessionProvider>
+            <SessionProvider navigation={sessionNavigation}>
               <NavigationContainer
                 ref={navigationRef}
                 theme={navigationTheme}

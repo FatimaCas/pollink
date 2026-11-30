@@ -32,11 +32,11 @@ export class FileRepositoryImpl implements FileRepository {
       await this.guard(() => this.source.remove(fileId), MISSING);
     } catch (e) {
       // Un 404 al borrar es que ya no está: lo que se quería.
-      if (!(e instanceof FilesFailure && e.message === MISSING)) throw e;
+      if (!(e instanceof FilesFailure && e.code === "MISSING")) throw e;
     }
   }
 
   private guard<T>(action: () => Promise<T>, notFound?: string) {
-    return guardRoble(action, (message) => new FilesFailure(message), { notFound });
+    return guardRoble(action, (message, kind) => new FilesFailure(message, kind === "NOT_FOUND" ? "MISSING" : null), { notFound });
   }
 }
