@@ -4,8 +4,9 @@
 -- la semilla local (src/core/data/localSeed.ts): 10 personas, 12 proyectos (2
 -- cerrados), tareas con checklist, fechas límite (a tiempo, tarde y vencidas),
 -- solicitudes (aceptadas, pendientes y una rechazada), una invitación,
--- comentarios, guardados y seguidos. Hay además una estancia que terminó
--- («salió»), para el historial de colaboración.
+-- comentarios, guardados, seguidos y reseñas del creador en los proyectos
+-- cerrados. Hay además una estancia que terminó («salió»), para el historial
+-- de colaboración.
 --
 -- ANTES DE EJECUTAR
 --   1. Las 10 cuentas deben existir: regístralas en la app con los correos de
@@ -159,6 +160,14 @@ comment_seed (task, person, body, hours_ago) AS (
 ),
 saved_seed (project, person) AS (
   VALUES ('atlas', 'xio'), ('recetario', 'ana'), ('herbario', 'ana'), ('ajedrez', 'ana'), ('ajedrez', 'teo')
+),
+-- Reseñas del creador (solo proyectos cerrados). edited_days: si no es NULL, se
+-- editó ese día (la app la marca «editada»).
+review_seed (project, person, body, created_days, edited_days) AS (
+  VALUES
+    ('fritos', 'beto', 'Recorrió los 30 puestos en dos fines de semana y documentó cada uno con foto y horario. Sus notas de campo fueron la base del mapa.', -3, NULL::int),
+    ('fritos', 'teo', 'Publicó el mapa con un día de retraso, pero quedó impecable y fácil de usar. Siempre dispuesto a corregir lo que le pedimos.', -3, -1),
+    ('champeta', 'ifeoma', 'Digitalizó los 120 casetes sin perder ninguno. Muy cuidadosa con el material y avisó a tiempo cada vez que algo se demoraba.', -10, NULL)
 ),
 follow_seed (follower, followed) AS (
   VALUES
@@ -317,6 +326,16 @@ ins_saved AS (
   JOIN u p ON p.pk = s.person
   RETURNING _id
 ),
+ins_review AS (
+  INSERT INTO member_review (_id, _owner, project_id, reviewee_id, body, "createdAt", "updatedAt")
+  SELECT gen_random_uuid(), pr.owner_id::text, pr.id, p.user_id, r.body,
+         now() + make_interval(days => r.created_days),
+         now() + make_interval(days => coalesce(r.edited_days, r.created_days))
+  FROM review_seed r
+  JOIN proj pr ON pr.pk = r.project AND pr.status = 'closed'
+  JOIN u p ON p.pk = r.person
+  RETURNING _id
+),
 ins_follow AS (
   INSERT INTO user_follow (_id, _owner, follower_id, followed_id, "createdAt")
   SELECT gen_random_uuid(), a.user_id::text, a.user_id, b.user_id, now() - interval '3 days'
@@ -337,4 +356,5 @@ SELECT (SELECT ok FROM ready)               AS cuentas_completas,
        (SELECT count(*) FROM ins_task)       AS tareas,
        (SELECT count(*) FROM ins_comment)    AS comentarios,
        (SELECT count(*) FROM ins_saved)      AS guardados,
+       (SELECT count(*) FROM ins_review)     AS resenas,
        (SELECT count(*) FROM ins_follow)     AS seguidos;

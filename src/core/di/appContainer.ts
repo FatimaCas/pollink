@@ -6,6 +6,7 @@ import { registerInvitations } from "@/src/features/invitations/di";
 import { registerMembers } from "@/src/features/members/di";
 import { registerProfile } from "@/src/features/profile/di";
 import { registerProjects } from "@/src/features/projects/di";
+import { registerReviews } from "@/src/features/reviews/di";
 import { registerRequests } from "@/src/features/requests/di";
 import { registerTasks } from "@/src/features/tasks/di";
 import { registerTrust } from "@/src/features/trust/di";
@@ -32,5 +33,6 @@ export function createAppContainer(): Container {
   registerTasks(c, client);
   registerFollows(c, client);
   registerFiles(c, client);
+  registerReviews(c, client);
   return c;
 }

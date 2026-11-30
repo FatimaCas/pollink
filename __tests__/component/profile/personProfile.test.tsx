@@ -9,6 +9,8 @@ import { MembersRepository } from "@/src/features/members/domain/repositories/Me
 import { RemoveMemberAction } from "@/src/features/members/presentation/components/RemoveMemberAction";
 import { TaskRepository } from "@/src/features/tasks/domain/repositories/TaskRepository";
 import { ProfileRepository } from "@/src/features/profile/domain/repositories/ProfileRepository";
+import { MemberReview } from "@/src/features/reviews/domain/entities/MemberReview";
+import { ReviewRepository } from "@/src/features/reviews/domain/repositories/ReviewRepository";
 import { ProfileView } from "@/src/features/profile/presentation/components/ProfileView";
 import CollaborationHistoryScreen from "@/src/features/profile/presentation/screens/CollaborationHistoryScreen";
 import PersonProfileScreen from "@/src/features/profile/presentation/screens/PersonProfileScreen";
@@ -193,13 +195,28 @@ describe("CollaborationHistoryScreen", () => {
   const setup = (
     getProjectsParticipatedBy: ProjectRepository["getProjectsParticipatedBy"] = async () => all,
     getProjectsOfPerson: ProjectRepository["getProjectsOfPerson"] = async () => activeNow,
+    reviewsOf: ReviewRepository["reviewsOf"] = async () => [],
   ) =>
     renderScreen(
       CollaborationHistoryScreen,
       new Container()
         .register(TOKENS.ProjectRepo, fake<ProjectRepository>({ getProjectsParticipatedBy, getProjectsOfPerson }, "ProjectRepo"))
-        .register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getPeopleOf: async () => ({ u9: { name: "Beto Ruiz", photo: null } }) }, "ProfileRepo")),
+        .register(
+          TOKENS.ProfileRepo,
+          fake<ProfileRepository>({ getPeopleOf: async () => ({ u9: { name: "Beto Ruiz", photo: null }, u1: { name: "Ana Torres", photo: null } }) }, "ProfileRepo"),
+        )
+        .register(TOKENS.ReviewRepo, fake<ReviewRepository>({ reviewsOf }, "ReviewRepo")),
     );
+  const review = (over: Partial<MemberReview> = {}): MemberReview => ({
+    id: "rv1",
+    projectId: "feria",
+    reviewerId: "u1",
+    revieweeId: "u9",
+    body: "Cumplió todo lo que tomó y ayudó a los demás.",
+    createdAt: new Date(Date.now() - 3 * 86_400_000),
+    updatedAt: new Date(Date.now() - 3 * 86_400_000),
+    ...over,
+  });
   const inSection = (key: string, id: string) => within(screen.getByTestId(`history.section.${key}`)).queryByTestId(`history.${id}`);
 
   test("reparte los proyectos en las tres secciones de Imker", async () => {
@@ -216,20 +233,25 @@ describe("CollaborationHistoryScreen", () => {
     expect(await screen.findByText("Beto Ruiz")).toBeTruthy();
   });
 
-  test("un proyecto abierto del que salió va a «anteriores» con la marca «Salió»", async () => {
+  test("un proyecto abierto del que salió va a «anteriores»", async () => {
     setup();
     await screen.findByTestId("history.mio");
     expect(inSection("previous", "radio")).toBeTruthy();
     expect(inSection("collaborating", "radio")).toBeNull();
-    expect(screen.getByTestId("history.radio.note")).toHaveTextContent("Salió");
-    expect(screen.getByTestId("history.viejo.note")).toHaveTextContent("Creador");
-    expect(screen.queryByTestId("history.feria.note")).toBeNull();
   });
 
-  test("abre la ficha del proyecto al tocarlo", async () => {
+  test("la tarjeta solo lleva el título del proyecto (sin descripción ni miembros)", async () => {
+    setup();
+    expect(await screen.findByTestId("history.huerta.title")).toHaveTextContent("Huerta");
+    expect(screen.queryByText("Cultivos en la terraza")).toBeNull();
+    expect(screen.queryByTestId("history.huerta.members")).toBeNull();
+    expect(screen.queryByTestId("history.huerta.status")).toBeNull();
+  });
+
+  test("tocarla abre el detalle público del proyecto", async () => {
     setup();
     fireEvent.press(await screen.findByTestId("history.huerta"));
-    expect(mockNavigate).toHaveBeenCalledWith("ProjectInfo", { projectId: "huerta" });
+    expect(mockNavigate).toHaveBeenCalledWith("ProjectDetail", { projectId: "huerta" });
   });
 
   test("con onlyPrevious solo muestra «Proyectos anteriores»", async () => {
@@ -249,6 +271,28 @@ describe("CollaborationHistoryScreen", () => {
     expect(screen.getByText("No colabora en ningún proyecto ahora.")).toBeTruthy();
     expect(screen.getByText("No ha creado proyectos abiertos.")).toBeTruthy();
     expect(screen.getByText("Aquí aparecerán los proyectos que ya cerraron.")).toBeTruthy();
+  });
+
+  test("bajo un proyecto anterior muestra la reseña del creador, firmada", async () => {
+    setup(undefined, undefined, async () => [review()]);
+    expect(await screen.findByTestId("history.feria.review.body")).toHaveTextContent("Cumplió todo lo que tomó y ayudó a los demás.");
+    expect(await screen.findByTestId("history.feria.review.author")).toHaveTextContent("Firmada por Ana Torres · hace 3 d");
+    expect(screen.getByTestId("history.feria.title")).toHaveTextContent("Feria");
+    expect(screen.queryByTestId("history.viejo.review")).toBeNull();
+  });
+
+  test("una reseña cambiada después dice «editada»", async () => {
+    setup(undefined, undefined, async () => [review({ updatedAt: new Date(Date.now() - 86_400_000) })]);
+    expect(await screen.findByTestId("history.feria.review.author")).toHaveTextContent("Firmada por Ana Torres · editada hace 1 d");
+  });
+
+  test("si las reseñas no se pueden leer, el historial se ve igual", async () => {
+    setup(undefined, undefined, async () => {
+      throw new Error("sin permiso");
+    });
+    expect(await screen.findByTestId("history.feria")).toBeTruthy();
+    expect(screen.queryByTestId("history.feria.review")).toBeNull();
+    expect(screen.queryByText("sin permiso")).toBeNull();
   });
 
   test("si falla ofrece reintentar", async () => {

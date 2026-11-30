@@ -5,11 +5,12 @@ import { Button, Icon, Text, useTheme } from "react-native-paper";
 
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { Project } from "@/src/features/projects/domain/entities/Project";
-import { MyProjectCard } from "@/src/features/projects/presentation/components/MyProjectCard";
+import { MemberReview } from "@/src/features/reviews/domain/entities/MemberReview";
 import { RootStackParamList } from "@/src/navigation/types";
 import { radius, spacing } from "@/src/theme/tokens";
 import { usePersonName } from "../hooks/usePersonName";
-import { PreviousProject, useCollaborationHistoryViewModel } from "../viewmodels/useCollaborationHistoryViewModel";
+import { HistoryProjectCard } from "../components/HistoryProjectCard";
+import { useCollaborationHistoryViewModel } from "../viewmodels/useCollaborationHistoryViewModel";
 
 type SectionKey = "collaborating" | "created" | "previous";
 
@@ -20,9 +21,11 @@ const SECTIONS: Record<SectionKey, { title: string; icon: string; empty: string 
 };
 
 // Historial de colaboración (B7), como el de Imker: «Colaborando ahora»,
-// «Proyectos creados» y «Proyectos anteriores», con un resumen arriba. En los
-// anteriores, una marca dice si lo creó o si salió antes. Con `onlyPrevious`
-// (desde el perfil de un aplicante) solo los anteriores.
+// «Proyectos creados» y «Proyectos anteriores», con un resumen arriba. La
+// pantalla trata de la persona: cada tarjeta lleva solo el título del proyecto
+// y, en los anteriores, la reseña que le dejó su creador, firmada. Tocarla abre
+// el detalle del proyecto. Con `onlyPrevious` (desde el perfil de un
+// aplicante) solo los anteriores.
 export default function CollaborationHistoryScreen() {
   const theme = useTheme();
   const navigation = useNavigation();
@@ -48,9 +51,12 @@ export default function CollaborationHistoryScreen() {
     );
   }
 
-  const open = (project: Project) => navigation.navigate("ProjectInfo", { projectId: project.id });
+  // El detalle público: de qué va el proyecto, sin importar si quien mira es miembro.
+  const open = (project: Project) => navigation.navigate("ProjectDetail", { projectId: project.id });
   const muted = { color: theme.colors.onSurfaceVariant };
-  const noteOf = (p: PreviousProject) => (p.created ? "Creador" : p.left ? "Salió" : undefined);
+  const card = (project: Project, review: MemberReview | null = null) => (
+    <HistoryProjectCard key={project.id} title={project.title} review={review} onPress={() => open(project)} testID={`history.${project.id}`} />
+  );
 
   const section = (key: SectionKey, count: number, cards: React.ReactNode) => (
     <View style={styles.section} testID={`history.section.${key}`}>
@@ -116,22 +122,20 @@ export default function CollaborationHistoryScreen() {
         ? section(
             "collaborating",
             vm.collaborating.length,
-            vm.collaborating.map((p) => <MyProjectCard key={p.id} project={p} onPress={() => open(p)} testID={`history.${p.id}`} />),
+            vm.collaborating.map((p) => card(p)),
           )
         : null}
       {!onlyPrevious
         ? section(
             "created",
             vm.created.length,
-            vm.created.map((p) => <MyProjectCard key={p.id} project={p} onPress={() => open(p)} testID={`history.${p.id}`} />),
+            vm.created.map((p) => card(p)),
           )
         : null}
       {section(
         "previous",
         vm.previous.length,
-        vm.previous.map((p) => (
-          <MyProjectCard key={p.project.id} project={p.project} note={noteOf(p)} onPress={() => open(p.project)} testID={`history.${p.project.id}`} />
-        )),
+        vm.previous.map((p) => card(p.project, p.review)),
       )}
     </ScrollView>
   );

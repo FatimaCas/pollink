@@ -6,6 +6,7 @@ import type { InvitationRepository } from "@/src/features/invitations/domain/rep
 import type { MembersRepository } from "@/src/features/members/domain/repositories/MembersRepository";
 import type { ProfileRepository } from "@/src/features/profile/domain/repositories/ProfileRepository";
 import type { ProjectRepository } from "@/src/features/projects/domain/repositories/ProjectRepository";
+import type { ReviewRepository } from "@/src/features/reviews/domain/repositories/ReviewRepository";
 import type { JoinRequestRepository } from "@/src/features/requests/domain/repositories/JoinRequestRepository";
 import type { TaskRepository } from "@/src/features/tasks/domain/repositories/TaskRepository";
 import type { TrustRepository } from "@/src/features/trust/domain/repositories/TrustRepository";
@@ -30,4 +31,5 @@ export const TOKENS = {
   TaskRepo: token<TaskRepository>("TaskRepo"), // D · tasks
   FollowRepo: token<FollowRepository>("FollowRepo"), // follows
   FileRepo: token<FileRepository>("FileRepo"), // files (bucket de Roble)
+  ReviewRepo: token<ReviewRepository>("ReviewRepo"), // reviews (reseñas del creador al equipo)
 } as const;
