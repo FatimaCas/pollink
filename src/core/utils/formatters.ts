@@ -30,11 +30,14 @@ export const Formatters = {
     `${value.getHours().toString().padStart(2, "0")}:${value.getMinutes().toString().padStart(2, "0")}`,
 };
 
+// Las iniciales para el avatar: la primera letra de la primera y la última palabra
+// (`Array.from` para no partir un carácter de dos unidades, como un emoji).
 export function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0][0].toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  const first = (word: string) => Array.from(word)[0].toUpperCase();
+  if (parts.length === 1) return first(parts[0]);
+  return first(parts[0]) + first(parts[parts.length - 1]);
 }
 
 // Un mensaje que se le puede enseñar a una persona, venga de donde venga.

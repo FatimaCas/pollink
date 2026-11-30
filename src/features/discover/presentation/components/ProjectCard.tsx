@@ -3,7 +3,7 @@ import React from "react";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { Chip, IconButton, Text, TouchableRipple, useTheme } from "react-native-paper";
 
-import { RemoteImage } from "@/src/features/files/presentation/components/RemoteImage";
+import { RemoteImage } from "@/src/core/components/RemoteImage";
 import { radius, spacing } from "@/src/theme/tokens";
 import { DiscoverProject } from "../../domain/entities/DiscoverProject";
 

@@ -1,6 +1,6 @@
-import { cleanRef, isDirectUrl } from "@/src/features/files/domain/fileRef";
+import { cleanRef, isDirectUrl } from "@/src/core/utils/fileRef";
 import { FileRepository } from "@/src/features/files/domain/repositories/FileRepository";
-import { resolveFileUrl, URL_TTL_MS } from "@/src/features/files/presentation/hooks/useFileUrl";
+import { resolveFileUrl, URL_TTL_MS } from "@/src/core/hooks/useFileUrl";
 
 function fakeRepo() {
   let n = 0;

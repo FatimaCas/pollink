@@ -27,10 +27,7 @@ const COMPOSITION_ROOT = [
 ];
 
 // Deuda conocida: "<archivo> -> <import>" (rutas relativas a src/).
-const KNOWN: string[] = [
-  // PR1: RemoteImage sale a core con un puerto inyectado.
-  "core/components/PersonAvatar.tsx -> features/files/presentation/components/RemoteImage",
-];
+const KNOWN: string[] = [];
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

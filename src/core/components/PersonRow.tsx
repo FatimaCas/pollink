@@ -7,17 +7,6 @@ import { spacing } from "@/src/theme/tokens";
 
 const AVATAR_SIZE = 44;
 
-// Las iniciales para el avatar: la primera letra de las dos primeras palabras.
-export function initialsOf(name: string): string {
-  const letters = name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0].toUpperCase());
-  return letters.length > 0 ? letters.join("") : "?";
-}
-
 // Una persona en una lista (la fila de «Equipo» del Figma): avatar, nombre,
 // una línea de detalle (rol, carrera) y, si hace falta, una acción a la derecha
 // (p. ej. un `Button` «Seguir»). Si recibe `onPress`, toda la fila se toca.

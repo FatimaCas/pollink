@@ -19,7 +19,7 @@ import { PaperProvider } from "react-native-paper";
 import { Container } from "./src/core/di/container";
 import { DIProvider } from "./src/core/di/DIProvider";
 import { SnackbarProvider } from "./src/core/feedback/SnackbarProvider";
-import { MissingConfigScreen } from "./src/core/roble/MissingConfigScreen";
+import { MissingConfigScreen } from "./src/core/components/MissingConfigScreen";
 import { DummyData } from "./src/core/data/dummyData";
 import { seedLocalData } from "./src/core/data/localSeed";
 import { createLocalContainer } from "./src/core/di/localContainer";

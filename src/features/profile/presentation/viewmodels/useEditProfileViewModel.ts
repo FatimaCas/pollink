@@ -5,7 +5,7 @@ import { TOKENS } from "@/src/core/di/tokens";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
 import { messageOf } from "@/src/core/utils/formatters";
 import { FileRepository, ImageToUpload } from "@/src/features/files/domain/repositories/FileRepository";
-import { isDirectUrl } from "@/src/features/files/domain/fileRef";
+import { isDirectUrl } from "@/src/core/utils/fileRef";
 import { pickImage } from "@/src/features/files/presentation/pickImage";
 import { cleanLabels } from "@/src/features/projects/domain/entities/Project";
 import { ProfileRepository } from "../../domain/repositories/ProfileRepository";

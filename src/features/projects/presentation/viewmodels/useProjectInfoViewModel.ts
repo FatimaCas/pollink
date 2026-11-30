@@ -7,7 +7,7 @@ import { messageOf } from "@/src/core/utils/formatters";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
 import { FileRepository, ImageToUpload } from "@/src/features/files/domain/repositories/FileRepository";
 import { pickImage } from "@/src/features/files/presentation/pickImage";
-import { isDirectUrl } from "@/src/features/files/domain/fileRef";
+import { isDirectUrl } from "@/src/core/utils/fileRef";
 import { JoinRequestRepository } from "@/src/features/requests/domain/repositories/JoinRequestRepository";
 import { cleanLabels, draftError, isOpen, isOwnedBy, Project, ProjectDraft } from "../../domain/entities/Project";
 import { ProjectRepository } from "../../domain/repositories/ProjectRepository";
