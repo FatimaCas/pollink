@@ -1,8 +1,9 @@
 import { useNavigation } from "@react-navigation/native";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Button, useTheme } from "react-native-paper";
 
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { SegmentedTabs } from "@/src/core/components/SegmentedTabs";
 import { TabHeader } from "@/src/core/components/TabHeader";
@@ -30,7 +31,7 @@ export default function ProjectsScreen() {
   const { reload } = vm;
 
   // Al volver (de crear un proyecto, de postularse, de una invitación) se vuelve a leer.
-  useEffect(() => navigation.addListener("focus", reload), [navigation, reload]);
+  useRefreshOnFocus(reload);
 
   const openInfo = (project: Project) => navigation.navigate("ProjectInfo", { projectId: project.id });
   const openDetail = (project: Project) => navigation.navigate("ProjectDetail", { projectId: project.id });
@@ -48,6 +49,7 @@ export default function ProjectsScreen() {
           onOpenDetail={openDetail}
           onExplore={explore}
           onSignIn={vm.signIn}
+          refreshing={vm.refreshing}
           onRefresh={vm.reload}
         />
       );
@@ -87,6 +89,7 @@ export default function ProjectsScreen() {
         requestCounts={vm.requestCounts}
         onOpen={openInfo}
         onCreate={() => navigation.navigate("CreateProject")}
+        refreshing={vm.refreshing}
         onRefresh={vm.reload}
       />
     );

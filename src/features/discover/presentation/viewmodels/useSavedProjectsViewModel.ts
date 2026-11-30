@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { useReloadable } from "@/src/core/hooks/useReloadable";
 import { useScopedState } from "@/src/core/hooks/useScopedState";
 
 import { useInject } from "@/src/core/di/DIProvider";
@@ -28,9 +29,7 @@ export function useSavedProjectsViewModel() {
     (update: (current: DiscoverProject[]) => DiscoverProject[]) => setState((s) => ({ ...s, projects: update(s.projects) })),
     [setState],
   );
-  const [version, setVersion] = useState(0);
-
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const { version, reload, refreshing, settled } = useReloadable();
 
   useEffect(() => {
     if (!userId) return;
@@ -43,13 +42,16 @@ export function useSavedProjectsViewModel() {
       } catch (e) {
         if (!cancelled) setState((s) => ({ ...s, error: messageOf(e) }));
       } finally {
-        if (!cancelled) setState((s) => ({ ...s, loading: false }));
+        if (!cancelled) {
+          setState((s) => ({ ...s, loading: false }));
+          settled();
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [repo, projectsRepo, userId, version, setState]);
+  }, [repo, projectsRepo, userId, version, setState, settled]);
 
   const unsave = useCallback(
     async (project: DiscoverProject) => {
@@ -62,14 +64,14 @@ export function useSavedProjectsViewModel() {
       } catch (e) {
         snackbar(messageOf(e), { error: true });
         saved.set(project.id, true);
-        setVersion((v) => v + 1);
+        reload();
       }
     },
-    [repo, session, snackbar, saved, setProjects],
+    [repo, session, snackbar, saved, setProjects, reload],
   );
 
   // Sin sesión no hay guardados: ni se carga ni se espera.
-  return { projects: userId ? projects : [], loading: userId ? loading : false, error: userId ? error : null, reload, unsave };
+  return { projects: userId ? projects : [], loading: userId ? loading : false, error: userId ? error : null, refreshing, reload, unsave };
 }
 
 // La tarjeta de la pestaña Proyectos muestra los miembros; el proyecto guardado

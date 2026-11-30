@@ -1,10 +1,11 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
-import React, { useEffect, useLayoutEffect, useState } from "react";
+import React, { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Badge, Button, HelperText, List, ProgressBar, Text, TextInput, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { SegmentedTabs } from "@/src/core/components/SegmentedTabs";
 import type { RootStackParamList } from "@/src/navigation/types";
@@ -43,7 +44,7 @@ export default function ProjectInfoScreen() {
   const title = project?.title ?? "";
 
   // Al volver de Tareas o Solicitudes cambian el avance y los integrantes.
-  useEffect(() => navigation.addListener("focus", reload), [navigation, reload]);
+  useRefreshOnFocus(reload);
   // El ⋮ del creador (cerrar) va en el header mientras el proyecto siga abierto.
   useLayoutEffect(
     () =>

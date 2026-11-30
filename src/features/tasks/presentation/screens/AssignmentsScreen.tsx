@@ -6,6 +6,7 @@ import { Button, Icon, Text, TouchableRipple, useTheme } from "react-native-pape
 import { ConfirmDialog, ConfirmRequest } from "@/src/core/components/ConfirmDialog";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { PersonAvatar } from "@/src/core/components/PersonAvatar";
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { ProgressTrack } from "@/src/core/components/ProgressTrack";
 import { radius, spacing } from "@/src/theme/tokens";
 import { ProjectTask } from "../../domain/entities/ProjectTask";
@@ -21,6 +22,9 @@ export function AssignmentsTab({ projectId }: { projectId: string }) {
   const theme = useTheme();
   const navigation = useNavigation();
   const vm = useAssignmentsViewModel(projectId);
+  // Al volver del detalle de una tarea (que se pudo terminar o reasignar allá)
+  // las asignaciones cambiaron: se releen. Antes quedaban viejas.
+  useRefreshOnFocus(vm.reload);
   // El paso del flujo de asignar: nada, elegir tarea o elegir persona.
   const [picking, setPicking] = useState<"task" | ProjectTask | null>(null);
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);

@@ -29,6 +29,7 @@ export function useMyProjectsViewModel() {
     owned: [] as Project[],
     joined: [] as Project[],
     loading: true,
+    refreshing: false,
     error: null as string | null,
     invitationCount: 0,
     // Solicitudes pendientes de cada proyecto propio («(N) Solicitudes»).
@@ -36,11 +37,14 @@ export function useMyProjectsViewModel() {
     // Proyectos a los que se postuló y aún no le responden («Pendientes»).
     applied: [] as Project[],
   });
-  const { owned, joined, loading, error, invitationCount, requestCounts, applied } = data;
+  const { owned, joined, loading, refreshing, error, invitationCount, requestCounts, applied } = data;
   const patch = useCallback((part: Partial<typeof data>) => setData((d) => ({ ...d, ...part })), [setData]);
 
   const [version, setVersion] = useState(0);
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const reload = useCallback(() => {
+    patch({ refreshing: true });
+    setVersion((v) => v + 1);
+  }, [patch]);
 
   useEffect(() => {
     // Sin cuenta no se lee nada; lo que se muestra se calcula abajo.
@@ -84,7 +88,7 @@ export function useMyProjectsViewModel() {
       } catch (e) {
         if (!cancelled) patch({ error: messageOf(e) });
       } finally {
-        if (!cancelled) patch({ loading: false });
+        if (!cancelled) patch({ loading: false, refreshing: false });
       }
     })();
     return () => {
@@ -99,6 +103,7 @@ export function useMyProjectsViewModel() {
     owned: needsAccount ? [] : owned,
     joined: needsAccount ? [] : joined,
     loading: needsAccount ? false : loading,
+    refreshing: needsAccount ? false : refreshing,
     error: needsAccount ? null : error,
     invitationCount: needsAccount ? 0 : invitationCount,
     requestCounts: needsAccount ? {} : requestCounts,
