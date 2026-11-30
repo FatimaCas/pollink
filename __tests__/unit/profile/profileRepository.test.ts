@@ -53,6 +53,7 @@ describe("getMyProfile / getProfileOf", () => {
       career: { program: "", institution: "" },
       bio: "",
       skills: [],
+      photo: null,
     });
   });
 
@@ -80,6 +81,16 @@ describe("updateMyProfile", () => {
     const profile = await repo.updateMyProfile(update);
     expect(profile).toMatchObject({ name: "Ana", career: { program: "Sistemas", institution: "Uninorte" }, bio: "Hola", skills: ["React", "SQL"] });
     expect(rows()[0].skills).toBe('["React","SQL"]');
+  });
+
+  test("la foto: sin cambio la conserva, con fileId la guarda y con null la quita", async () => {
+    const { repo, rows } = setup();
+    await repo.ensureMyProfile("Ana");
+    expect((await repo.updateMyProfile({ ...update, photoRef: "f1" })).photo).toBe("f1");
+    expect(rows()[0].profilePicture).toBe("f1");
+    expect((await repo.updateMyProfile(update)).photo).toBe("f1");
+    expect((await repo.updateMyProfile({ ...update, photoRef: null })).photo).toBeNull();
+    expect(rows()[0].profilePicture).toBe("");
   });
 
   test("sin fila propia falla con ProfileFailure", async () => {

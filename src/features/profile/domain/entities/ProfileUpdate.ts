@@ -5,4 +5,6 @@ export type ProfileUpdate = {
   career: Career;
   bio: string;
   skills: string[];
+  // Foto: undefined = sin cambio, null = quitarla, texto = el `fileId` nuevo.
+  photoRef?: string | null;
 };

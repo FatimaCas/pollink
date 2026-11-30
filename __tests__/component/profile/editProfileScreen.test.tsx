@@ -3,6 +3,7 @@ import React from "react";
 
 import { Container } from "@/src/core/di/container";
 import { TOKENS } from "@/src/core/di/tokens";
+import { FileRepository } from "@/src/features/files/domain/repositories/FileRepository";
 import { ProfileUpdate } from "@/src/features/profile/domain/entities/ProfileUpdate";
 import { ProfileRepository } from "@/src/features/profile/domain/repositories/ProfileRepository";
 import EditProfileScreen from "@/src/features/profile/presentation/screens/EditProfileScreen";
@@ -26,7 +27,7 @@ const K = EditProfileScreen;
 
 function setup(updateMyProfile?: ProfileRepository["updateMyProfile"]) {
   const saved: ProfileUpdate[] = [];
-  const c = new Container().register(
+  const c = new Container().register(TOKENS.FileRepo, fake<FileRepository>({}, "FileRepo")).register(
     TOKENS.ProfileRepo,
     fake<ProfileRepository>(
       {

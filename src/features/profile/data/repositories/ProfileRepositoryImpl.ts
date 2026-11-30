@@ -46,12 +46,13 @@ export class ProfileRepositoryImpl implements ProfileRepository {
       const userId = this.requireUserId();
       const own = await this.source.readRowOf(userId);
       if (!own?._id) throw new ProfileFailure("No se encontró tu perfil.");
-      const fields = {
+      const fields: Row = {
         career: careerToJson(update.career),
         description: update.bio.trim(),
         // Roble rechaza la lista nativa en jsonb: va como texto JSON.
         skills: JSON.stringify(update.skills.map((s) => s.trim()).filter(Boolean)),
       };
+      if (update.photoRef !== undefined) fields.profilePicture = update.photoRef ?? "";
       await this.source.updateRow(String(own._id), fields);
       return this.toProfile(userId, { ...own, ...fields });
     });
@@ -84,6 +85,7 @@ export class ProfileRepositoryImpl implements ProfileRepository {
       career: parseCareer(row.career),
       bio: String(row.description ?? ""),
       skills: toStringList(row.skills),
+      photo: String(row.profilePicture ?? "").trim() || null,
     };
   }
 
