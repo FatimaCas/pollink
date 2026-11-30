@@ -46,13 +46,18 @@ export function useJoinRequestsViewModel(projectId: string) {
         if (cancelled) return;
         setRequests(loaded);
         setError(null);
-        // Los datos de cada aplicante llegan solos; la lista ya se puede ver.
-        for (const userId of new Set(loaded.map((r) => r.userId))) {
-          void Promise.allSettled([profiles.getProfileOf(userId), trust.getTrustMetricsOf(userId)]).then(([p, t]) => {
+        // Los datos de cada aplicante llegan solos; la lista ya se puede ver. El
+        // compromiso de todos sale de una sola lectura (dos consultas en total,
+        // no dos por aplicante); si falla, la lista se muestra sin él.
+        const userIds = [...new Set(loaded.map((r) => r.userId))];
+        const scores = trust.getCommitmentScores(userIds);
+        for (const userId of userIds) {
+          void Promise.allSettled([profiles.getProfileOf(userId), scores]).then(([p, t]) => {
             if (cancelled) return;
             const summary: ApplicantSummary = {
               profile: p.status === "fulfilled" ? p.value : null,
-              commitment: t.status === "fulfilled" ? t.value.commitment : null,
+              // Quien no tiene historial no aparece: sin dato, no 0.
+              commitment: t.status === "fulfilled" ? (t.value[userId] ?? null) : null,
             };
             setSummaries((prev) => ({ ...prev, [userId]: summary }));
           });

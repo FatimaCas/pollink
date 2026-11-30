@@ -194,3 +194,49 @@ test("el contenedor local registra ProjectRepo con proyectos de demo", async () 
   expect(mine.map((p) => p.id)).toEqual(["p_4", "p_1"]);
   expect(mine[0].memberCount).toBe(1);
 });
+
+describe("lecturas de project_member", () => {
+  // Contar miembros de varios proyectos lee la tabla entera: que sea una vez por
+  // operación, y nunca cuando basta con lo filtrado.
+  function spied() {
+    const data = new DummyData({ latencyMs: 0 });
+    const source = new ProjectInMemoryDataSource(data);
+    const readMembers = jest.spyOn(source, "readMembers");
+    const repo = new ProjectRepositoryImpl(source, () => NOW);
+    const project = (row: Row) => data.table(TABLES.project).push({ status: "open", ...row });
+    return { data, repo, project, readMembers };
+  }
+  const tableReads = (readMembers: jest.SpyInstance) => readMembers.mock.calls.filter(([f]) => f === undefined).length;
+
+  test("getProjectsOfPerson con varios proyectos lee la tabla entera una sola vez", async () => {
+    const { repo, data, project, readMembers } = spied();
+    project({ _id: "mio", _owner: "u_ana" });
+    project({ _id: "mio2", _owner: "u_ana" });
+    project({ _id: "colaboro", _owner: "u_beto" });
+    project({ _id: "colaboro2", _owner: "u_carla" });
+    data.table(TABLES.projectMember).push(member("mio", "u_ana"), member("colaboro", "u_ana"), member("colaboro2", "u_ana"), member("colaboro", "u_beto"));
+    const mine = await repo.getProjectsOfPerson("u_ana");
+    expect(mine.map((p) => p.id).sort()).toEqual(["colaboro", "colaboro2", "mio", "mio2"]);
+    expect(mine.find((p) => p.id === "colaboro")?.memberCount).toBe(2);
+    expect(tableReads(readMembers)).toBe(1);
+  });
+
+  test("con un solo proyecto no lee la tabla entera", async () => {
+    const { repo, data, project, readMembers } = spied();
+    project({ _id: "mio", _owner: "u_ana" });
+    data.table(TABLES.projectMember).push(member("mio", "u_ana"));
+    await repo.getProjectsOfPerson("u_ana");
+    expect(tableReads(readMembers)).toBe(0);
+  });
+
+  test("si la lectura de la tabla falla, la operación falla con ProjectsFailure", async () => {
+    const { repo, project, readMembers } = spied();
+    project({ _id: "a", _owner: "u_ana" });
+    project({ _id: "b", _owner: "u_ana" });
+    readMembers.mockImplementation(async (filters?: Row) => {
+      if (filters === undefined) throw new RobleApiHttpException(500, "boom");
+      return [];
+    });
+    await expect(repo.getProjectsOfPerson("u_ana")).rejects.toBeInstanceOf(ProjectsFailure);
+  });
+});

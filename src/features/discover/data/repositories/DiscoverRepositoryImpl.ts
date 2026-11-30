@@ -65,12 +65,10 @@ export class DiscoverRepositoryImpl implements DiscoverRepository {
     const rows = (await this.saved(userId)).sort(
       (a, b) => parseDate(b.createdAt).getTime() - parseDate(a.createdAt).getTime(),
     );
-    const projects: DiscoverProject[] = [];
-    for (const r of rows) {
-      const project = await this.projectById(String(r.project_id));
-      if (project) projects.push(project);
-    }
-    return projects;
+    // Una lectura por proyecto, todas a la vez (antes, una tras otra); el orden
+    // del más reciente primero se conserva.
+    const found = await Promise.all(rows.map((r) => this.projectById(String(r.project_id))));
+    return found.filter((p): p is DiscoverProject => p !== null);
   }
 
   async save({ userId, projectId }: { userId: string; projectId: string }) {
