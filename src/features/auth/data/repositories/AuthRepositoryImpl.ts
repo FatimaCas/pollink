@@ -1,6 +1,7 @@
 import {
   RobleAnonUpgradeEmailTakenException,
   RobleAnonymousAuthException,
+  RobleApiAuthException,
   RobleApiException,
   RobleApiHttpException,
 } from "roble-client";
@@ -44,8 +45,20 @@ export class AuthRepositoryImpl implements AuthRepository {
     return this.guard(async () => this.toUser(await this.source.upgradeAccount(email, password, name)));
   }
 
+  // Si el servidor dice que la sesión ya no existe (no hay token, o ya no lo
+  // acepta: 401), cerrarla es justo lo que se pedía: no es un fallo. Sin esto la
+  // app se quedaba con la sesión puesta y sin forma de salir. Sin red o con el
+  // servidor caído sí falla: la sesión sigue viva allá y `roble-client` no
+  // borra los tokens.
   logout() {
-    return this.guard(() => this.source.logout());
+    return this.guard(async () => {
+      try {
+        await this.source.logout();
+      } catch (e) {
+        const gone = e instanceof RobleApiAuthException || (e instanceof RobleApiHttpException && e.statusCode === 401);
+        if (!gone) throw e;
+      }
+    });
   }
 
   private toUser(profile: Row): AppUser {
