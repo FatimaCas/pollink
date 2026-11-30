@@ -43,6 +43,45 @@ function wrap(c: Container) {
 }
 
 describe("useApplicantViewModel", () => {
+  test("aceptar le pasa al repositorio quién decide, y si no es el creador no se agrega a nadie", async () => {
+    const ensureAcceptable = jest.fn().mockRejectedValue(new Error("Solo el creador del proyecto resuelve las solicitudes."));
+    const addMember = jest.fn();
+    const c = container({ requestById: async () => joinRequest(), ensureAcceptable }, { addMember });
+    const { result } = renderHook(() => useApplicantViewModel("r1"), { wrapper: wrap(c) });
+    await waitFor(() => expect(result.current.request).not.toBeNull());
+    let ok = true;
+    await act(async () => { ok = await result.current.decide(true); });
+    expect(ok).toBe(false);
+    expect(ensureAcceptable).toHaveBeenCalledWith("r1", "u_owner");
+    expect(addMember).not.toHaveBeenCalled();
+    expect(result.current.error).toMatch(/Solo el creador/);
+  });
+
+  test("dos toques seguidos en «aceptar» resuelven una sola vez", async () => {
+    let release!: () => void;
+    const decide = jest.fn(() => new Promise<ReturnType<typeof joinRequest>>((r) => (release = () => r(joinRequest({ state: "accepted" })))));
+    const addMember = jest.fn().mockResolvedValue({});
+    const c = container(
+      { requestById: async () => joinRequest(), ensureAcceptable: async () => joinRequest(), decide, cancelPending: async () => 0 },
+      { addMember },
+    );
+    const { result } = renderHook(() => useApplicantViewModel("r1"), { wrapper: wrap(c) });
+    await waitFor(() => expect(result.current.request).not.toBeNull());
+    let first!: Promise<boolean>;
+    let second = true;
+    await act(async () => {
+      first = result.current.decide(true);
+      second = await result.current.decide(true);
+    });
+    expect(second).toBe(false);
+    await act(async () => {
+      release();
+      await first;
+    });
+    expect(decide).toHaveBeenCalledTimes(1);
+    expect(addMember).toHaveBeenCalledTimes(1);
+  });
+
   test("aceptar: comprueba, agrega al miembro, marca la solicitud y cancela solicitudes e invitaciones pendientes, en ese orden", async () => {
     const calls: string[] = [];
     const decided = joinRequest({ state: "accepted", reviewedBy: "u_owner" });
