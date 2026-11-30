@@ -12,11 +12,16 @@ const NONE: ReadonlySet<string> = new Set();
 //   persona: nunca se enseñan los de otra.
 // - Un toque durante la lectura inicial se conserva (no lo pisa la respuesta).
 // - Una lectura de la persona anterior que llega tarde se descarta.
+// - Si la lectura falló (p. ej. sin red al abrir), el siguiente `bind` de la
+//   misma persona (otra pantalla que se monta, un toque en el marcador) la
+//   reintenta: un fallo pasajero no deja los marcadores vacíos toda la sesión.
 export class SavedIdsStore {
   private ids: ReadonlySet<string> = NONE;
   private owner: string | null = null;
   private epoch = 0;
   private touched = new Map<string, boolean>();
+  // La última lectura de `owner` falló y se puede reintentar.
+  private failed = false;
   private listeners = new Set<() => void>();
 
   constructor(private readonly repo: DiscoverRepository) {}
@@ -36,13 +41,26 @@ export class SavedIdsStore {
 
   // Liga el almacén a la persona de la sesión. Si es otra, olvida y lee.
   bind(userId: string | null): void {
-    if (userId === this.owner) return;
+    if (userId === this.owner) {
+      if (this.failed) this.load();
+      return;
+    }
     this.epoch += 1;
     this.owner = userId;
     this.ids = NONE;
     this.touched = new Map();
+    this.failed = false;
     this.notify();
+    this.load();
+  }
+
+  // Lee los guardados de `owner`. Los toques hechos mientras tanto (o desde una
+  // lectura fallida) se aplican encima de la respuesta.
+  private load(): void {
+    const userId = this.owner;
     if (userId === null) return;
+    this.failed = false;
+    this.epoch += 1;
     const epoch = this.epoch;
     // `Promise.resolve().then` para que un fallo síncrono del repositorio
     // también cuente como «sin red» y no rompa el efecto que liga el almacén.
@@ -62,6 +80,7 @@ export class SavedIdsStore {
       .catch(() => {
         // Sin red: quedan los toques de ahora y se puede reintentar al volver.
         if (epoch !== this.epoch) return;
+        this.failed = true;
         this.ids = new Set([...this.touched].filter(([, on]) => on).map(([id]) => id));
         this.notify();
       });

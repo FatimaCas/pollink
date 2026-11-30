@@ -11,13 +11,16 @@ export function useScopedState<T>(scope: string | null, initial: T): [T, (update
   const [state, setState] = useState<{ scope: string | null; value: T }>({ scope, value: initial });
   if (state.scope !== scope) setState({ scope, value: initial });
 
+  // El `set` queda atado a su dueño: una lectura del dueño anterior que llega
+  // tarde (con el `set` de entonces) no escribe en el estado del nuevo.
   const set = useCallback(
     (update: T | ((current: T) => T)) =>
-      setState((current) => ({
-        scope: current.scope,
-        value: typeof update === "function" ? (update as (c: T) => T)(current.value) : update,
-      })),
-    [],
+      setState((current) =>
+        current.scope !== scope
+          ? current
+          : { scope, value: typeof update === "function" ? (update as (c: T) => T)(current.value) : update },
+      ),
+    [scope],
   );
   return [state.scope === scope ? state.value : initial, set];
 }

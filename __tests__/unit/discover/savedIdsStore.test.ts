@@ -77,4 +77,30 @@ describe("SavedIdsStore", () => {
     await flush();
     expect([...store.idsFor("u1")]).toEqual(["p"]);
   });
+
+  test("si la primera lectura falla, el siguiente bind de la misma persona la reintenta", async () => {
+    const savedIds = jest.fn().mockRejectedValueOnce(new Error("sin red")).mockResolvedValue(["p1"]);
+    const store = storeWith(savedIds);
+    store.bind("u1");
+    await flush();
+    expect(store.idsFor("u1").size).toBe(0);
+    store.bind("u1"); // otra pantalla que se monta
+    await flush();
+    expect(savedIds).toHaveBeenCalledTimes(2);
+    expect([...store.idsFor("u1")]).toEqual(["p1"]);
+    store.bind("u1"); // ya leído: no se vuelve a pedir
+    await flush();
+    expect(savedIds).toHaveBeenCalledTimes(2);
+  });
+
+  test("lo tocado tras una lectura fallida se conserva al reintentar", async () => {
+    const savedIds = jest.fn().mockRejectedValueOnce(new Error("sin red")).mockResolvedValue(["p1"]);
+    const store = storeWith(savedIds);
+    store.bind("u1");
+    await flush();
+    store.set("p2", true);
+    store.bind("u1");
+    await flush();
+    expect([...store.idsFor("u1")].sort()).toEqual(["p1", "p2"]);
+  });
 });
