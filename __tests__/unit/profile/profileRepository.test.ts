@@ -53,6 +53,7 @@ describe("getMyProfile / getProfileOf", () => {
       career: { program: "", institution: "" },
       bio: "",
       skills: [],
+      photo: null,
     });
   });
 
@@ -82,21 +83,54 @@ describe("updateMyProfile", () => {
     expect(rows()[0].skills).toBe('["React","SQL"]');
   });
 
+  test("la foto: sin cambio la conserva, con fileId la guarda y con null la quita", async () => {
+    const { repo, rows } = setup();
+    await repo.ensureMyProfile("Ana");
+    expect((await repo.updateMyProfile({ ...update, photoRef: "f1" })).photo).toBe("f1");
+    expect(rows()[0].profilePicture).toBe("f1");
+    expect((await repo.updateMyProfile(update)).photo).toBe("f1");
+    expect((await repo.updateMyProfile({ ...update, photoRef: null })).photo).toBeNull();
+    expect(rows()[0].profilePicture).toBe("");
+  });
+
   test("sin fila propia falla con ProfileFailure", async () => {
     const { repo } = setup();
     await expect(repo.updateMyProfile(update)).rejects.toBeInstanceOf(ProfileFailure);
   });
 });
 
-describe("getNamesOf", () => {
-  test("devuelve los nombres de quienes tienen fila y omite al resto", async () => {
+describe("getPeopleOf", () => {
+  test("devuelve nombre y foto de quienes tienen fila y omite al resto", async () => {
     const { repo, rows } = setup();
-    rows().push({ _id: "1", _owner: "u_ana", name: "Ana" }, { _id: "2", _owner: "u_beto", name: " Beto " }, { _id: "3", _owner: "u_x", name: "" });
-    expect(await repo.getNamesOf(["u_ana", "u_beto", "u_x", "u_nadie", "u_ana", ""])).toEqual({ u_ana: "Ana", u_beto: "Beto" });
+    rows().push({ _id: "1", _owner: "u_ana", name: "Ana", profilePicture: "f1" }, { _id: "2", _owner: "u_beto", name: " Beto ", profilePicture: "" }, { _id: "3", _owner: "u_x", name: "" });
+    expect(await repo.getPeopleOf(["u_ana", "u_beto", "u_x", "u_nadie", "u_ana", ""])).toEqual({ u_ana: { name: "Ana", photo: "f1" }, u_beto: { name: "Beto", photo: null } });
   });
 
   test("lista vacía no consulta nada", async () => {
     const { repo } = setup();
-    expect(await repo.getNamesOf([])).toEqual({});
+    expect(await repo.getPeopleOf([])).toEqual({});
+  });
+
+  test("con varias personas usa la consulta en lote y no lee de una en una", async () => {
+    const { data } = setup();
+    const source = new ProfileInMemoryDataSource(data);
+    const byIds = jest.spyOn(source, "readRowsByIds");
+    const one = jest.spyOn(source, "readRowOf");
+    data.table(TABLES.profile).push({ _id: "1", _owner: "u_ana", name: "Ana" }, { _id: "2", _owner: "u_beto", name: "Beto" });
+    const people = await new ProfileRepositoryImpl(source).getPeopleOf(["u_ana", "u_beto"]);
+    expect(Object.keys(people)).toEqual(["u_ana", "u_beto"]);
+    expect(byIds).toHaveBeenCalledTimes(1);
+    expect(one).not.toHaveBeenCalled();
+  });
+
+  test("si la consulta en lote falla, cae a leer por persona", async () => {
+    const { data } = setup();
+    const source = new ProfileInMemoryDataSource(data);
+    jest.spyOn(source, "readRowsByIds").mockRejectedValue(new Error("query not found"));
+    const rowsOf = jest.spyOn(source, "readRowsOf");
+    data.table(TABLES.profile).push({ _id: "1", _owner: "u_ana", name: "Ana" }, { _id: "2", _owner: "u_beto", name: "Beto" });
+    const people = await new ProfileRepositoryImpl(source).getPeopleOf(["u_ana", "u_beto"]);
+    expect(Object.keys(people)).toEqual(["u_ana", "u_beto"]);
+    expect(rowsOf).toHaveBeenCalledTimes(1);
   });
 });

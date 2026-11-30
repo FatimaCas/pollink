@@ -1,6 +1,6 @@
 import { RobleClient } from "@/src/core/roble/RobleClient";
 import { Row } from "@/src/core/roble/guard";
-import { TABLES } from "@/src/core/roble/tables";
+import { QUERIES, TABLES } from "@/src/core/roble/tables";
 import { ProfileDataSource } from "./ProfileDataSource";
 
 // Habla con Roble sobre `profile`. No decide nada y deja subir las excepciones.
@@ -17,6 +17,11 @@ export class ProfileRemoteDataSource implements ProfileDataSource {
     // El servidor ya filtra; esto evita devolver la fila de otra persona si el
     // filtro no se aplicara.
     return rows.find((r: Row) => String(r._owner) === userId) ?? null;
+  }
+
+  async readRowsByIds(userIds: string[]) {
+    const result = await this.client.db.executeQueryByName(QUERIES.profilesByIds, [userIds.join(",")]);
+    return result.rows.filter((r: Row) => userIds.includes(String(r._owner)));
   }
 
   async readRowsOf(userIds: string[]) {

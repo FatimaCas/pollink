@@ -1,10 +1,12 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
-import React, { useEffect, useLayoutEffect, useState } from "react";
+import React, { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Badge, Button, HelperText, List, ProgressBar, Text, TextInput, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ConfirmDialog, ConfirmRequest } from "@/src/core/components/ConfirmDialog";
+import { useRefreshOnFocus } from "@/src/core/hooks/useRefreshOnFocus";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { SegmentedTabs } from "@/src/core/components/SegmentedTabs";
 import type { RootStackParamList } from "@/src/navigation/types";
@@ -14,6 +16,8 @@ import { ChipListField } from "../components/ChipListField";
 import { ClosedProjectBanner } from "../components/ClosedProjectBanner";
 import { CloseProjectDialog } from "../components/CloseProjectDialog";
 import { LabelChips } from "../components/LabelChips";
+import { ImagePickerField } from "@/src/features/files/presentation/components/ImagePickerField";
+import { ReviewTeamEntry } from "@/src/features/reviews/presentation/components/ReviewTeamEntry";
 import { ProjectActionsMenu } from "../components/ProjectActionsMenu";
 import { ProjectStatusLabel } from "../components/ProjectStatusLabel";
 import { useProjectInfoViewModel } from "../viewmodels/useProjectInfoViewModel";
@@ -28,20 +32,23 @@ const TABS: { value: Tab; label: string }[] = [
 // La ficha de un proyecto (C4), para su creador y sus miembros. «Progreso»:
 // avance de las tareas y la entrada a Miembros y Tareas (D) y, para el
 // creador, a Solicitudes (A). «Info. básica»: la edita el creador. El ⋮ del
-// creador cierra el proyecto (C5).
+// creador cierra el proyecto (C5); al cerrarlo se le ofrece reseñar al equipo,
+// y en un proyecto cerrado tiene la entrada «Reseñas del equipo».
 export default function ProjectInfoScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<RootStackParamList, "ProjectInfo">>();
   const vm = useProjectInfoViewModel(params.projectId);
-  const [tab, setTab] = useState<Tab>("progress");
+  const tab: Tab = params.tab ?? "progress";
+  const setTab = (next: Tab) => navigation.setParams({ tab: next });
   const [confirmingClose, setConfirmingClose] = useState(false);
+  const [offerReview, setOfferReview] = useState<ConfirmRequest | null>(null);
   const { reload, project, canClose } = vm;
   const title = project?.title ?? "";
 
   // Al volver de Tareas o Solicitudes cambian el avance y los integrantes.
-  useEffect(() => navigation.addListener("focus", reload), [navigation, reload]);
+  useRefreshOnFocus(reload);
   // El ⋮ del creador (cerrar) va en el header mientras el proyecto siga abierto.
   useLayoutEffect(
     () =>
@@ -53,7 +60,19 @@ export default function ProjectInfoScreen() {
   );
 
   const confirmClose = async () => {
-    if (await vm.close()) setConfirmingClose(false);
+    if (!(await vm.close())) return;
+    setConfirmingClose(false);
+    // Con alguien más en el equipo, se ofrece reseñarlo ya (o más tarde, desde la ficha).
+    if (project && project.memberCount > 1) {
+      setOfferReview({
+        title: "¿Reseñar al equipo?",
+        message: `«${project.title}» quedó cerrado. Puedes dejar una reseña sobre el trabajo de cada persona: aparecerá en su historial de colaboración.`,
+        confirmLabel: "Reseñar ahora",
+        cancelLabel: "Más tarde",
+        run: async () => null,
+        after: () => navigation.navigate("ReviewTeam", { projectId: project.id }),
+      });
+    }
   };
 
   if (vm.loading) return <ActivityIndicator style={styles.loading} testID={ProjectInfoScreen.loadingKey} />;
@@ -86,11 +105,13 @@ export default function ProjectInfoScreen() {
           <ProjectStatusLabel status={project.status} testID={ProjectInfoScreen.statusKey} />
         </View>
         <View style={styles.progressRow}>
-          <ProgressBar
-            progress={project.progress / 100}
-            color={theme.colors.primary}
-            style={[styles.progress, { backgroundColor: theme.colors.surface }]}
-          />
+          <View style={styles.progressTrack}>
+            <ProgressBar
+              progress={project.progress / 100}
+              color={theme.colors.primary}
+              style={[styles.progress, { backgroundColor: theme.colors.surface }]}
+            />
+          </View>
           <Text variant="titleLarge" style={styles.bold} testID={ProjectInfoScreen.percentKey}>
             {Math.round(project.progress)}%
           </Text>
@@ -108,7 +129,7 @@ export default function ProjectInfoScreen() {
           description={`${project.memberCount} ${project.memberCount === 1 ? "integrante" : "integrantes"}`}
           left={(props) => <List.Icon {...props} icon="account-group-outline" />}
           right={(props) => <List.Icon {...props} icon="chevron-right" />}
-          onPress={() => navigation.navigate("ProjectMembers", { projectId })}
+          onPress={() => navigation.navigate("ProjectWorkspace", { projectId, tab: "members" })}
           testID={ProjectInfoScreen.membersKey}
         />
         <List.Item
@@ -116,8 +137,16 @@ export default function ProjectInfoScreen() {
           description="Tablero de pendientes, en progreso y terminadas"
           left={(props) => <List.Icon {...props} icon="checkbox-marked-circle-outline" />}
           right={(props) => <List.Icon {...props} icon="chevron-right" />}
-          onPress={() => navigation.navigate("TaskBoard", { projectId })}
+          onPress={() => navigation.navigate("ProjectWorkspace", { projectId, tab: "tasks" })}
           testID={ProjectInfoScreen.tasksKey}
+        />
+        <List.Item
+          title="Asignaciones"
+          description="Quién tiene qué tarea"
+          left={(props) => <List.Icon {...props} icon="clipboard-account-outline" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+          onPress={() => navigation.navigate("ProjectWorkspace", { projectId, tab: "assignments" })}
+          testID={ProjectInfoScreen.assignmentsKey}
         />
         {vm.isOwner ? (
           <List.Item
@@ -139,6 +168,12 @@ export default function ProjectInfoScreen() {
           />
         ) : null}
       </View>
+
+      <ReviewTeamEntry
+        projectId={projectId}
+        enabled={vm.isOwner && !isOpen(project)}
+        onPress={() => navigation.navigate("ReviewTeam", { projectId })}
+      />
     </>
   );
 
@@ -163,6 +198,14 @@ export default function ProjectInfoScreen() {
 
   const editableInfo = (
     <>
+      <ImagePickerField
+        localUri={vm.newPhoto?.uri ?? null}
+        savedRef={vm.photoRemoved ? null : project.imageUrl}
+        onPick={vm.choosePhoto}
+        onRemove={vm.removePhoto}
+        disabled={vm.saving}
+        testID={ProjectInfoScreen.photoKey}
+      />
       <TextInput
         mode="outlined"
         label="Nombre del proyecto"
@@ -240,6 +283,7 @@ export default function ProjectInfoScreen() {
         onConfirm={confirmClose}
         onDismiss={() => setConfirmingClose(false)}
       />
+      <ConfirmDialog request={offerReview} onClose={() => setOfferReview(null)} testID={ProjectInfoScreen.offerReviewKey} />
     </KeyboardAvoidingView>
   );
 }
@@ -255,6 +299,7 @@ function Field({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
+ProjectInfoScreen.offerReviewKey = "projectInfo.offerReview";
 ProjectInfoScreen.loadingKey = "projectInfo.loading";
 ProjectInfoScreen.retryKey = "projectInfo.retry";
 ProjectInfoScreen.tabsKey = "projectInfo.tabs";
@@ -263,9 +308,11 @@ ProjectInfoScreen.statusKey = "projectInfo.status";
 ProjectInfoScreen.tasksSummaryKey = "projectInfo.tasksSummary";
 ProjectInfoScreen.membersKey = "projectInfo.members";
 ProjectInfoScreen.tasksKey = "projectInfo.tasks";
+ProjectInfoScreen.assignmentsKey = "projectInfo.assignments";
 ProjectInfoScreen.requestsKey = "projectInfo.requests";
 ProjectInfoScreen.requestsBadgeKey = "projectInfo.requestsBadge";
 ProjectInfoScreen.readOnlyKey = "projectInfo.readOnly";
+ProjectInfoScreen.photoKey = "projectInfo.photo";
 ProjectInfoScreen.titleFieldKey = "projectInfo.titleField";
 ProjectInfoScreen.descriptionFieldKey = "projectInfo.descriptionField";
 ProjectInfoScreen.jobsKey = "projectInfo.jobs";
@@ -282,7 +329,9 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.md * 2, padding: spacing.lg, gap: spacing.sm },
   cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   progressRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  progress: { flex: 1, height: 14, borderRadius: radius.sm },
+  // En la web la barra de Paper no respeta `flex: 1`: la envuelve un View que sí.
+  progressTrack: { flex: 1 },
+  progress: { height: 14, borderRadius: radius.sm },
   links: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, overflow: "hidden" },
   badgeRow: { flexDirection: "row", alignItems: "center" },
   field: { gap: spacing.sm },

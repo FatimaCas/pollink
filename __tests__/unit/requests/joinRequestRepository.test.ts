@@ -15,6 +15,27 @@ function setup() {
   return { data, repo, tick: (d: Date) => (now = d) };
 }
 
+describe("ensureAcceptable: quién puede aceptar", () => {
+  test("solo el creador: otra persona no pasa, y se dice antes de que nadie agregue al miembro", async () => {
+    const { repo } = setup();
+    const request = await repo.apply({ projectId: "p1", userId: "u_ana" });
+    await expect(repo.ensureAcceptable(request.id, "u_otra")).rejects.toThrow("Solo el creador");
+    await expect(repo.ensureAcceptable(request.id, "u_owner")).resolves.toMatchObject({ id: request.id });
+  });
+
+  test("sin sesión no pasa", async () => {
+    const { repo } = setup();
+    const request = await repo.apply({ projectId: "p1", userId: "u_ana" });
+    await expect(repo.ensureAcceptable(request.id, "")).rejects.toBeInstanceOf(RequestsFailure);
+  });
+
+  test("rechazar tampoco lo puede hacer quien no es el creador", async () => {
+    const { repo } = setup();
+    const request = await repo.apply({ projectId: "p1", userId: "u_ana" });
+    await expect(repo.decide({ requestId: request.id, accepted: false, reviewerId: "u_otra" })).rejects.toThrow("Solo el creador");
+  });
+});
+
 describe("apply", () => {
   test("crea una solicitud pendiente con las fechas del reloj", async () => {
     const { repo, data } = setup();
@@ -62,6 +83,17 @@ describe("lectura", () => {
     expect(await repo.pendingCount("p1")).toBe(2);
   });
 
+  test("requestsOf trae solo las de esa persona, la más reciente primero", async () => {
+    const { repo, data, tick } = setup();
+    data.table(TABLES.project).push({ _id: "p2", _owner: "u_owner", status: "open" });
+    await repo.apply({ projectId: "p1", userId: "u_a" });
+    tick(new Date("2026-11-10T11:00:00Z"));
+    await repo.apply({ projectId: "p2", userId: "u_a" });
+    await repo.apply({ projectId: "p1", userId: "u_b" });
+    expect((await repo.requestsOf("u_a")).map((r) => r.projectId)).toEqual(["p2", "p1"]);
+    expect(await repo.requestsOf("")).toEqual([]);
+  });
+
   test("requestById devuelve null si no existe", async () => {
     const { repo } = setup();
     expect(await repo.requestById("nada")).toBeNull();
@@ -95,7 +127,7 @@ describe("decide", () => {
     const { repo, data } = setup();
     const request = await repo.apply({ projectId: "p1", userId: "u_ana" });
     data.table(TABLES.project)[0].status = "closed";
-    await expect(repo.ensureAcceptable(request.id)).rejects.toThrow("cerrado");
+    await expect(repo.ensureAcceptable(request.id, "u_owner")).rejects.toThrow("cerrado");
     await expect(repo.decide({ requestId: request.id, accepted: true, reviewerId: "u_owner" })).rejects.toThrow("cerrado");
     await expect(repo.decide({ requestId: request.id, accepted: false, reviewerId: "u_owner" })).resolves.toMatchObject({ state: "rejected" });
   });

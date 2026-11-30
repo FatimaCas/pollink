@@ -1,9 +1,12 @@
 import { registerAuthLocal } from "@/src/features/auth/di";
 import { registerDiscoverLocal } from "@/src/features/discover/di";
+import { registerFilesLocal } from "@/src/features/files/di";
+import { registerFollowsLocal } from "@/src/features/follows/di";
 import { registerInvitationsLocal } from "@/src/features/invitations/di";
 import { registerMembersLocal } from "@/src/features/members/di";
 import { registerProfileLocal } from "@/src/features/profile/di";
 import { registerProjectsLocal } from "@/src/features/projects/di";
+import { registerReviewsLocal } from "@/src/features/reviews/di";
 import { registerRequestsLocal } from "@/src/features/requests/di";
 import { registerTasksLocal } from "@/src/features/tasks/di";
 import { registerTrustLocal } from "@/src/features/trust/di";
@@ -25,5 +28,8 @@ export function createLocalContainer(data: DummyData = new DummyData()): Contain
   registerInvitationsLocal(c, data);
   registerMembersLocal(c, data);
   registerTasksLocal(c, data);
+  registerFollowsLocal(c, data);
+  registerFilesLocal(c, data);
+  registerReviewsLocal(c, data);
   return c;
 }

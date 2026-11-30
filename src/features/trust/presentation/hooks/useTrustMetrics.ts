@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
@@ -8,7 +8,7 @@ import { TrustRepository } from "../../domain/repositories/TrustRepository";
 
 // Los indicadores de confianza de `userId`. Si no se pudieron calcular no hay
 // números: `error` dice por qué y `reload` reintenta. Nunca se rellenan con
-// ceros. Lo usan el perfil, el de otra persona y la ficha de un aplicante (A).
+// ceros. Lo usan el perfil propio y el de otra persona.
 export function useTrustMetrics(userId: string) {
   const repo = useInject<TrustRepository>(TOKENS.TrustRepo);
   const [metrics, setMetrics] = useState<TrustMetrics | null>(null);
@@ -16,10 +16,10 @@ export function useTrustMetrics(userId: string) {
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
-  const reload = () => {
+  const reload = useCallback(() => {
     setLoading(true);
     setVersion((v) => v + 1);
-  };
+  }, []);
 
   useEffect(() => {
     if (!userId) return;

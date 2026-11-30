@@ -1,26 +1,28 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Avatar, Chip, Text, useTheme } from "react-native-paper";
+import { Chip, Text, useTheme } from "react-native-paper";
 
-import { initialsOf } from "@/src/core/utils/formatters";
 import { spacing } from "@/src/theme/tokens";
+import { PersonAvatar } from "@/src/core/components/PersonAvatar";
 import { UserProfile } from "../../domain/entities/UserProfile";
 
 // El perfil de una persona, tal como lo dibuja el Figma: foto (iniciales) con
 // nombre, carrera e institución a su lado, las pastillas de acción, «Sobre mí»,
-// «Habilidades» y debajo lo que cada pantalla quiera agregar (`children`:
-// «Proyectos», historial…). Es de solo lectura: sirve para el perfil propio y
+// lo que vaya justo debajo de la descripción (`afterBio`: la sección de
+// confianza), «Habilidades» y debajo lo que cada pantalla quiera agregar
+// (`children`: «Proyectos», historial…). Es de solo lectura: sirve para el perfil propio y
 // para el de otra persona.
 //
 // Contrato con A, C y D (plan de trabajo, §5): `profile` + `name` + `actions`
-// (pastillas) + `children`. El widget de confianza entra como una pastilla más
-// en `actions`.
+// (pastillas) + `children`. La confianza entra como una pastilla más en
+// `actions` (el resumen) y como sección en `afterBio` (el detalle).
 export function ProfileView({
   profile,
   name,
   actions,
   emptyBio,
+  afterBio,
   children,
 }: {
   profile: UserProfile;
@@ -30,6 +32,8 @@ export function ProfileView({
   actions?: React.ReactNode;
   // Qué decir cuando no hay descripción. Sin esto, la sección no se muestra.
   emptyBio?: string;
+  // Va justo debajo de «Sobre mí» (o en su lugar, si no se muestra).
+  afterBio?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const theme = useTheme();
@@ -40,12 +44,7 @@ export function ProfileView({
   return (
     <View style={styles.root} testID="profileView">
       <View style={styles.header}>
-        <Avatar.Text
-          size={96}
-          label={initialsOf(shownName)}
-          color={theme.colors.onPrimary}
-          style={{ backgroundColor: theme.colors.primary }}
-        />
+        <PersonAvatar name={shownName} photo={profile.photo} />
         <View style={styles.identity}>
           <Text variant="headlineSmall" style={styles.name} testID={ProfileView.nameKey}>
             {shownName}
@@ -75,6 +74,8 @@ export function ProfileView({
           </Text>
         </View>
       ) : null}
+
+      {afterBio}
 
       {profile.skills.length > 0 ? (
         <View style={styles.section}>

@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
 import { messageOf } from "@/src/core/utils/formatters";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
+import { FileRepository, ImageToUpload } from "@/src/features/files/domain/repositories/FileRepository";
+import { pickImage } from "@/src/features/files/presentation/pickImage";
+import { isDirectUrl } from "@/src/core/utils/fileRef";
 import { JoinRequestRepository } from "@/src/features/requests/domain/repositories/JoinRequestRepository";
 import { cleanLabels, draftError, isOpen, isOwnedBy, Project, ProjectDraft } from "../../domain/entities/Project";
 import { ProjectRepository } from "../../domain/repositories/ProjectRepository";
@@ -15,6 +18,12 @@ const ALREADY_THERE: Record<LabelField, string> = {
   jobs: "Esa carrera ya está en la lista.",
   skills: "Ese conocimiento ya está en la lista.",
 };
+
+const sameDraft = (a: ProjectDraft, b: ProjectDraft) =>
+  a.title === b.title &&
+  a.description === b.description &&
+  a.jobs.join("\n") === b.jobs.join("\n") &&
+  a.skills.join("\n") === b.skills.join("\n");
 
 const draftOf = (project: Project): ProjectDraft => ({
   title: project.title,
@@ -28,6 +37,7 @@ const draftOf = (project: Project): ProjectDraft => ({
 // proyecto siga abierto. El creador también lo cierra desde aquí (C5).
 export function useProjectInfoViewModel(projectId: string) {
   const projects = useInject<ProjectRepository>(TOKENS.ProjectRepo);
+  const files = useInject<FileRepository>(TOKENS.FileRepo);
   const requests = useInject<JoinRequestRepository>(TOKENS.JoinRequestRepo);
   const { user } = useSession();
   const show = useSnackbar();
@@ -36,11 +46,19 @@ export function useProjectInfoViewModel(projectId: string) {
   const [project, setProject] = useState<Project | null>(null);
   const [pendingRequests, setPendingRequests] = useState(0);
   const [draft, setDraft] = useState<ProjectDraft>({ title: "", description: "", jobs: [], skills: [] });
+  // Cambio de foto sin guardar: una nueva (aún sin subir) o quitar la actual.
+  const [newPhoto, setNewPhoto] = useState<ImageToUpload | null>(null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
+
+  // Lo último que el servidor dijo, ya como borrador: sirve para saber si la
+  // persona tiene cambios sin guardar. Recargar al volver a la pantalla no debe
+  // pisarlos.
+  const baseline = useRef<ProjectDraft | null>(null);
 
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
@@ -60,7 +78,12 @@ export function useProjectInfoViewModel(projectId: string) {
         const pending = isOwnedBy(found, userId) ? await requests.pendingCount(projectId).catch(() => 0) : 0;
         if (cancelled) return;
         setProject(found);
-        setDraft(draftOf(found));
+        const fresh = draftOf(found);
+        const previous = baseline.current;
+        baseline.current = fresh;
+        // Con cambios sin guardar (el borrador ya no es lo que había) se conserva
+        // lo que la persona escribió; si no, se pone lo nuevo del servidor.
+        setDraft((current) => (previous !== null && !sameDraft(current, previous) ? current : fresh));
         setPendingRequests(pending);
         setError(null);
       } catch (e) {
@@ -78,7 +101,9 @@ export function useProjectInfoViewModel(projectId: string) {
   const canEdit = isOwner && project !== null && isOpen(project);
   const dirty =
     project !== null &&
-    (draft.title !== project.title ||
+    (newPhoto !== null ||
+      photoRemoved ||
+      draft.title !== project.title ||
       draft.description !== project.description ||
       draft.jobs.join("\n") !== project.jobs.join("\n") ||
       draft.skills.join("\n") !== project.skills.join("\n"));
@@ -98,8 +123,28 @@ export function useProjectInfoViewModel(projectId: string) {
   const removeLabel = (field: LabelField, index: number) =>
     setDraft((d) => ({ ...d, [field]: d[field].filter((_, i) => i !== index) }));
 
+  const choosePhoto = async () => {
+    try {
+      const picked = await pickImage("projects");
+      if (!picked) return;
+      setNewPhoto(picked);
+      setPhotoRemoved(false);
+    } catch (e) {
+      show(`No se pudo abrir la galería. ${messageOf(e)}`, { error: true });
+    }
+  };
+  const removePhoto = () => {
+    setNewPhoto(null);
+    setPhotoRemoved(project?.imageUrl != null);
+  };
+
   const discard = () => {
-    if (project) setDraft(draftOf(project));
+    setNewPhoto(null);
+    setPhotoRemoved(false);
+    if (project) {
+      baseline.current = draftOf(project);
+      setDraft(draftOf(project));
+    }
     setSaveError(null);
   };
 
@@ -113,13 +158,25 @@ export function useProjectInfoViewModel(projectId: string) {
     }
     setSaving(true);
     setSaveError(null);
+    let uploaded: string | undefined;
     try {
-      const updated = await projects.updateBasicInfo({ projectId, draft });
+      // Sube la nueva foto antes de guardar; si guardar falla, se borra. La
+      // anterior se borra solo cuando ya no la usa nadie (best effort).
+      if (newPhoto) uploaded = await files.uploadImage(newPhoto);
+      const imageRef = uploaded ?? (photoRemoved ? null : undefined);
+      const updated = await projects.updateBasicInfo({ projectId, draft: { ...draft, imageRef } });
+      if (imageRef !== undefined && project.imageUrl && !isDirectUrl(project.imageUrl)) {
+        await files.remove(project.imageUrl).catch(() => undefined);
+      }
+      setNewPhoto(null);
+      setPhotoRemoved(false);
       setProject(updated);
+      baseline.current = draftOf(updated);
       setDraft(draftOf(updated));
       show("Guardamos los cambios del proyecto.");
       return true;
     } catch (e) {
+      if (uploaded) await files.remove(uploaded).catch(() => undefined);
       setSaveError(messageOf(e));
       return false;
     } finally {
@@ -135,6 +192,7 @@ export function useProjectInfoViewModel(projectId: string) {
     try {
       const closed = await projects.closeProject(projectId);
       setProject(closed);
+      baseline.current = draftOf(closed);
       setDraft(draftOf(closed));
       setSaveError(null);
       show(`«${closed.title}» ya no recibe solicitudes ni invitaciones.`);
@@ -162,6 +220,10 @@ export function useProjectInfoViewModel(projectId: string) {
     dirty,
     saving,
     saveError,
+    newPhoto,
+    photoRemoved,
+    choosePhoto,
+    removePhoto,
     setTitle,
     setDescription,
     addLabel,

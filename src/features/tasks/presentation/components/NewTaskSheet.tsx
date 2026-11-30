@@ -6,7 +6,7 @@ import { Button, IconButton, Text, TextInput, useTheme } from "react-native-pape
 import { BottomSheet } from "@/src/core/components/BottomSheet";
 import { DayPickerModal } from "@/src/core/components/DayPickerModal";
 import { systemClock } from "@/src/core/utils/clock";
-import { spacing } from "@/src/theme/tokens";
+import { radius, spacing } from "@/src/theme/tokens";
 import { TaskDeadline } from "../../domain/entities/TaskDeadline";
 
 // La hoja para crear una tarea (el diálogo «Crear tarea» de Imker): nombre,
@@ -51,9 +51,19 @@ export function NewTaskSheet({
 
   return (
     <BottomSheet visible={visible} onDismiss={close}>
-      <Text variant="titleLarge" style={styles.heading}>
-        Crear tarea
-      </Text>
+      <View style={styles.heading}>
+        <View style={[styles.headingIcon, { backgroundColor: theme.colors.primary }]}>
+          <MaterialCommunityIcons name="clipboard-plus-outline" size={22} color={theme.colors.onPrimary} />
+        </View>
+        <View style={styles.headingText}>
+          <Text variant="titleLarge" style={styles.bold}>
+            Nueva tarea
+          </Text>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            Nace pendiente y sin responsable: cualquiera del equipo puede reservarla.
+          </Text>
+        </View>
+      </View>
       <View style={styles.fields}>
         <TextInput
           mode="outlined"
@@ -100,8 +110,8 @@ export function NewTaskSheet({
           <Button textColor={theme.colors.onSurface} onPress={close}>
             Cancelar
           </Button>
-          <Button mode="contained" onPress={submit} loading={creating} disabled={creating} testID="newTask.submit">
-            Crear
+          <Button mode="contained" icon="check" onPress={submit} loading={creating} disabled={creating} testID="newTask.submit">
+            Crear tarea
           </Button>
         </View>
       </View>
@@ -120,7 +130,10 @@ export function NewTaskSheet({
 }
 
 const styles = StyleSheet.create({
-  heading: { marginBottom: spacing.md },
+  heading: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginBottom: spacing.lg },
+  headingIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  headingText: { flex: 1, gap: 2 },
+  bold: { fontWeight: "700" },
   fields: { gap: spacing.md },
   deadlineRow: { flexDirection: "row", alignItems: "center" },
   deadlineButton: { flex: 1 },

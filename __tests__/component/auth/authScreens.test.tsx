@@ -9,6 +9,7 @@ import { renderScreen } from "../../support/renderScreen";
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 const mockDispatch = jest.fn();
+let mockRoutes: { name: string }[] = [{ name: "Tabs" }, { name: "Login" }, { name: "Register" }];
 const mockSession = {
   busy: false,
   error: null as string | null,
@@ -20,16 +21,18 @@ const mockSession = {
 jest.mock("@/src/features/auth/presentation/context/SessionContext", () => ({
   ...jest.requireActual("@/src/features/auth/presentation/context/SessionContext"),
   useSession: () => mockSession,
+  useAuthForm: () => mockSession,
   SessionProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock("@react-navigation/native", () => ({
   ...jest.requireActual("@react-navigation/native"),
-  useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack, dispatch: mockDispatch, addListener: () => () => {}, setOptions: () => {} }),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack, dispatch: mockDispatch, getState: () => ({ routes: mockRoutes }), addListener: () => () => {}, setOptions: () => {} }),
 }));
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockSession.error = null;
+  mockRoutes = [{ name: "Tabs" }, { name: "Login" }, { name: "Register" }];
 });
 
 describe("LoginScreen", () => {
@@ -84,7 +87,7 @@ describe("LoginScreen", () => {
 });
 
 describe("RegisterScreen", () => {
-  test("crear la cuenta cierra las dos rutas (registro y login)", async () => {
+  test("crear la cuenta desde Login cierra las dos rutas (registro y login)", async () => {
     mockSession.register.mockResolvedValue(true);
     renderScreen(RegisterScreen, new Container());
     fireEvent.changeText(screen.getByTestId(RegisterScreen.nameFieldKey), "Laura Pérez");
@@ -107,9 +110,27 @@ describe("RegisterScreen", () => {
     expect(screen.getByTestId(RegisterScreen.errorKey).props.children).toBe("Las contraseñas no coinciden.");
   });
 
-  test("«Ya tengo cuenta» vuelve al login", () => {
+  test("crear la cuenta desde el diálogo (sin Login debajo) cierra solo el registro y deja el proyecto", async () => {
+    mockRoutes = [{ name: "Tabs" }, { name: "ProjectDetail" }, { name: "Register" }];
+    mockSession.register.mockResolvedValue(true);
     renderScreen(RegisterScreen, new Container());
-    fireEvent.press(screen.getByText("Ya tengo cuenta"));
+    fireEvent.press(screen.getByTestId(RegisterScreen.submitButtonKey));
+    await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
+    expect(mockDispatch.mock.calls[0][0]).toMatchObject({ type: "POP", payload: { count: 1 } });
+  });
+
+  test("«Ya tengo cuenta» vuelve al login si estaba debajo", () => {
+    renderScreen(RegisterScreen, new Container());
+    fireEvent.press(screen.getByTestId(RegisterScreen.haveAccountButtonKey));
     expect(mockGoBack).toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
+  test("«Ya tengo cuenta» sin Login debajo reemplaza el registro por el login", () => {
+    mockRoutes = [{ name: "Tabs" }, { name: "ProjectDetail" }, { name: "Register" }];
+    renderScreen(RegisterScreen, new Container());
+    fireEvent.press(screen.getByTestId(RegisterScreen.haveAccountButtonKey));
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockDispatch.mock.calls[0][0]).toMatchObject({ type: "REPLACE", payload: { name: "Login" } });
   });
 });

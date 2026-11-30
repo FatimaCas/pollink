@@ -11,7 +11,7 @@ import * as Font from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { PaperProvider } from "react-native-paper";
@@ -19,12 +19,14 @@ import { PaperProvider } from "react-native-paper";
 import { Container } from "./src/core/di/container";
 import { DIProvider } from "./src/core/di/DIProvider";
 import { SnackbarProvider } from "./src/core/feedback/SnackbarProvider";
-import { MissingConfigScreen } from "./src/core/roble/MissingConfigScreen";
+import { MissingConfigScreen } from "./src/core/components/MissingConfigScreen";
+import { DummyData } from "./src/core/data/dummyData";
+import { seedLocalData } from "./src/core/di/localSeed";
 import { createLocalContainer } from "./src/core/di/localContainer";
 import { missingRobleConfig, useLocalData } from "./src/core/roble/robleConfig";
 import { SessionProvider, useSession } from "./src/features/auth/presentation/context/SessionContext";
 import { useNavigationPersistence } from "./src/navigation/navigationPersistence";
-import { navigationRef } from "./src/navigation/navigationRef";
+import { goToLogin, navigationRef, resetToLogin } from "./src/navigation/navigationRef";
 import RootNavigator from "./src/navigation/RootNavigator";
 import { navigationFonts, themeFor } from "./src/theme/theme";
 
@@ -38,11 +40,26 @@ if (!isExpoGo) {
 }
 
 // Con datos en memoria se crea una sola vez: es el «servidor» de esta corrida.
-const localContainer = useLocalData ? createLocalContainer() : undefined;
+// Se siembra sin latencia antes del primer render y después vuelve a la normal.
+const localData = useLocalData ? new DummyData({ latencyMs: 0 }) : undefined;
+const localContainer = localData ? createLocalContainer(localData) : undefined;
+const localSeeded = localContainer
+  ? seedLocalData(localContainer)
+      .catch((e) => console.warn("No se pudieron sembrar los datos locales", e))
+      .finally(() => localData?.setLatency(300))
+  : Promise.resolve();
 
 export default function App() {
+  const [seeded, setSeeded] = useState(!localContainer);
+  useEffect(() => {
+    void localSeeded.then(() => setSeeded(true));
+  }, []);
+  if (!seeded) return null;
   return <AppRoot container={localContainer} />;
 }
+
+// A dónde manda la sesión a la persona (un objeto estable, fuera del render).
+const sessionNavigation = { goToLogin, resetToLogin };
 
 // `container` lets tests swap the Roble data sources for fakes.
 // `persistNavigation`: las pruebas lo apagan para que una no herede la
@@ -80,6 +97,23 @@ export function AppRoot({ container, persistNavigation = true }: { container?: C
     if (fontsReady && missing.length > 0) SplashScreen.hide();
   }, [fontsReady, missing.length]);
 
+  const navigationTheme = useMemo(
+    () => ({
+      ...(scheme === "dark" ? DarkTheme : DefaultTheme),
+      fonts: navigationFonts,
+      colors: {
+        ...(scheme === "dark" ? DarkTheme.colors : DefaultTheme.colors),
+        background: theme.colors.background,
+        card: theme.colors.surface,
+        text: theme.colors.onSurface,
+        border: theme.colors.outlineVariant,
+        primary: theme.colors.primary,
+        notification: theme.colors.error,
+      },
+    }),
+    [scheme, theme],
+  );
+
   if (!fontsReady || !navigation.ready) return null;
 
   if (missing.length > 0) {
@@ -90,27 +124,13 @@ export function AppRoot({ container, persistNavigation = true }: { container?: C
     );
   }
 
-  const navigationTheme = {
-    ...(scheme === "dark" ? DarkTheme : DefaultTheme),
-    fonts: navigationFonts,
-    colors: {
-      ...(scheme === "dark" ? DarkTheme.colors : DefaultTheme.colors),
-      background: theme.colors.background,
-      card: theme.colors.surface,
-      text: theme.colors.onSurface,
-      border: theme.colors.outlineVariant,
-      primary: theme.colors.primary,
-      notification: theme.colors.error,
-    },
-  };
-
   return (
     <GestureHandlerRootView style={styles.root}>
       <StatusBar style="auto" />
       <DIProvider container={container}>
         <PaperProvider theme={theme}>
           <SnackbarProvider>
-            <SessionProvider>
+            <SessionProvider navigation={sessionNavigation}>
               <NavigationContainer
                 ref={navigationRef}
                 theme={navigationTheme}

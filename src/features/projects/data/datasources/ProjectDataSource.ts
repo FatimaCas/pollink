@@ -12,7 +12,13 @@ export interface ProjectDataSource {
   // Escribe solo las columnas de `fields` en la fila `id`.
   updateProject(id: string, fields: Row): Promise<void>;
   deleteProject(id: string): Promise<void>;
-  // Filas de `project_member` que cumplen `filters`. Vacío para quien no puede
-  // leer la tabla (un invitado: `project_member` no es pública).
+  // Filas de `project_member` que cumplen `filters`. La tabla es pública: un
+  // invitado también la lee.
   readMembers(filters?: Row): Promise<Row[]>;
+  // Lecturas en lote (consultas guardadas de Roble). Opcionales: si no existen o
+  // fallan, el repositorio cae al camino de una lectura por proyecto.
+  // Filas `{ project_id, member_count }` de los miembros activos de esos proyectos.
+  readMemberCounts?(projectIds: string[]): Promise<Row[]>;
+  // Las filas de esos proyectos (las que existan).
+  readProjectsByIds?(projectIds: string[]): Promise<Row[]>;
 }

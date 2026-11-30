@@ -17,9 +17,9 @@ function setup() {
   const asked: string[][] = [];
   const repo = fake<ProfileRepository>(
     {
-      getNamesOf: async (ids) => {
+      getPeopleOf: async (ids) => {
         asked.push(ids);
-        return Object.fromEntries(ids.filter((id) => id === "ana").map((id) => [id, "Ana Torres"]));
+        return Object.fromEntries(ids.filter((id) => id === "ana").map((id) => [id, { name: "Ana Torres", photo: null }]));
       },
     },
     "ProfileRepo",

@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import React from "react";
-import { Button, Dialog, Portal, Text } from "react-native-paper";
+import { Button, Dialog, Portal, Text, useTheme } from "react-native-paper";
 
 // El aviso de «necesitas una cuenta»: lo que ve un invitado (o quien no ha
 // entrado) cuando intenta algo que exige cuenta, como postularse a un proyecto.
@@ -15,6 +15,7 @@ export function AccountRequiredDialog({
   onDismiss: () => void;
 }) {
   const navigation = useNavigation();
+  const theme = useTheme();
   const go = (route: "Login" | "Register") => {
     onDismiss();
     navigation.navigate(route);
@@ -27,10 +28,10 @@ export function AccountRequiredDialog({
           <Text variant="bodyMedium">{message}</Text>
         </Dialog.Content>
         <Dialog.Actions>
-          <Button onPress={onDismiss} testID={AccountRequiredDialog.dismissKey}>
+          <Button onPress={onDismiss} textColor={theme.colors.onSurfaceVariant} testID={AccountRequiredDialog.dismissKey}>
             Ahora no
           </Button>
-          <Button onPress={() => go("Register")} testID={AccountRequiredDialog.registerKey}>
+          <Button onPress={() => go("Register")} textColor={theme.colors.onSurface} testID={AccountRequiredDialog.registerKey}>
             Crear cuenta
           </Button>
           <Button mode="contained" onPress={() => go("Login")} testID={AccountRequiredDialog.loginKey}>

@@ -103,6 +103,23 @@ describe("leave", () => {
   });
 });
 
+describe("remove: lecturas", () => {
+  test("lee el proyecto y las estancias una sola vez para las dos comprobaciones de creador", async () => {
+    const data = new DummyData({ latencyMs: 0 });
+    data.table(TABLES.project).push({ _id: "p1", _owner: "u_ana" });
+    const source = new MembersInMemoryDataSource(data);
+    const repo = new MembersRepositoryImpl(source, () => new Date("2026-05-01T10:00:00Z"));
+    await repo.addMember({ projectId: "p1", userId: "u_ana", role: "owner" });
+    await repo.addMember({ projectId: "p1", userId: "u_beto" });
+    const readProject = jest.spyOn(source, "readProject");
+    const readMembers = jest.spyOn(source, "readMembers");
+    await repo.remove({ projectId: "p1", memberUserId: "u_beto", requestedBy: "u_ana" });
+    expect(readProject).toHaveBeenCalledTimes(1);
+    // 1 para las comprobaciones + 1 que lee las estancias de quien se quita.
+    expect(readMembers).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("remove", () => {
   async function team() {
     const s = setup();

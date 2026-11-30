@@ -8,23 +8,6 @@ export const MEMBER_ROLE_LABELS: Record<MemberRole, string> = {
   collaborator: "Colaborador",
 };
 
-// El nombre del papel dentro de la columna `role` (jsonb). Acepta objeto o
-// texto JSON, y cualquier cosa que no se reconozca cuenta como colaborador:
-// nunca se promueve a nadie a creador por un valor raro.
-export function roleOf(raw: unknown): MemberRole {
-  let value = raw;
-  if (typeof value === "string") {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      value = { name: value };
-    }
-  }
-  const name =
-    value && typeof value === "object" ? String((value as { name?: unknown }).name ?? "") : "";
-  return name === "owner" || name === "creador" ? "owner" : "collaborator";
-}
-
 // Una estancia de una persona en un proyecto: una fila de `project_member`, con
 // sus contadores de tareas.
 //

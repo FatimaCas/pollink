@@ -14,16 +14,21 @@ export interface JoinRequestRepository {
   // grupo la más reciente arriba.
   requestsForProject(projectId: string): Promise<JoinRequest[]>;
 
+  // Las solicitudes que hizo `userId`, de la más reciente a la más vieja. Lo usa
+  // «Otros proyectos → Pendientes» (C) para mostrar a qué se postuló.
+  requestsOf(userId: string): Promise<JoinRequest[]>;
+
   // Cuántas pendientes tiene el proyecto (el «(5) Solicitudes» de la tarjeta).
   pendingCount(projectId: string): Promise<number>;
 
   // Una solicitud por id, o `null`.
   requestById(requestId: string): Promise<JoinRequest | null>;
 
-  // Comprueba que la solicitud se puede aceptar (existe, sigue pendiente y el
-  // proyecto sigue abierto) y la devuelve. Va antes de agregar al miembro, para
-  // no dejar a alguien dentro con la solicitud sin resolver.
-  ensureAcceptable(requestId: string): Promise<JoinRequest>;
+  // Comprueba que la solicitud se puede aceptar (existe, sigue pendiente, la
+  // resuelve el creador del proyecto y este sigue abierto) y la devuelve. Va
+  // antes de agregar al miembro, para no dejar a alguien dentro con la
+  // solicitud sin resolver, ni a nadie metido por quien no es el creador.
+  ensureAcceptable(requestId: string, reviewerId: string): Promise<JoinRequest>;
 
   // Marca la solicitud como aceptada o rechazada, con quien la resolvió. Solo
   // se resuelve una pendiente, y solo el creador del proyecto; aceptar exige

@@ -24,11 +24,12 @@ y CONVENTIONS.md se contradicen, manda CONVENTIONS.md.
   un proyecto.
 - **Solicitudes e invitaciones:** el creador acepta o rechaza a quien se
   postula; quien recibe una invitación la acepta o la rechaza.
-- **Miembros:** lista de integrantes con su papel; salir de un proyecto o quitar
-  a alguien (sus tareas sin terminar quedan libres).
+- **Miembros y perfil:** lista de integrantes con su papel y su carrera; salir de un proyecto o quitar
+  a alguien (sus tareas sin terminar quedan libres); seguir a otras personas y ver cuántas te siguen.
 - **Tareas:** tablero Pendientes · En progreso · Terminadas, fecha límite
   opcional, reservar una tarea, checklist (completarlo la termina) y
-  comentarios.
+  comentarios. En «Asignaciones» se ve quién tiene qué y el creador del
+  proyecto asigna tareas pendientes.
 - **Perfil y confianza:** perfil propio y de otras personas, historial de
   colaboración e indicadores de compromiso y de entregas a tiempo.
 
@@ -64,8 +65,9 @@ npm run start:local
 ```
 
 Usa los mismos repositorios con datasources en memoria
-(`EXPO_PUBLIC_DATA_SOURCE=local`). La cuenta de prueba es `ana@demo.com` /
-`123456`. Los datos se pierden al cerrar la app.
+(`EXPO_PUBLIC_DATA_SOURCE=local`) y arranca con datos de ejemplo: proyectos, equipos y
+tareas de ejemplo. La cuenta de prueba es `ana@demo.com` / `123456`.
+Los datos se pierden al cerrar la app.
 
 ### Comandos
 
@@ -73,6 +75,7 @@ Usa los mismos repositorios con datasources en memoria
 |---|---|
 | `npm start` | Servidor de desarrollo (Expo Go) |
 | `npm run android` / `ios` / `web` | La app en esa plataforma |
+| `npm run build:web` | Exporta la web a `dist/` contra Roble (ver `docs/prueba-web.md`); `build:web:local` la exporta con datos de ejemplo |
 | `npm run start:local` | La app con datos en memoria, sin Roble |
 | `npm run typecheck` | TypeScript sin emitir |
 | `npm run lint` | ESLint de Expo |
@@ -82,6 +85,22 @@ Usa los mismos repositorios con datasources en memoria
 | `npm run smoke` | Verifica el proyecto de Roble del `.env` |
 
 Antes de subir cambios: `npm run typecheck`, `npm run lint` y `npm run test:ci`.
+
+### Datos semilla en Roble
+
+`roble_seed/seed.sql` llena el proyecto de Roble con los mismos datos de ejemplo
+que `npm run start:local`: 10 personas, 12 proyectos, tareas, solicitudes,
+comentarios, guardados, seguidos y reseñas del creador. Sigue el modelo de `docs/class_diagram.puml`.
+
+1. Registra en la app las 10 cuentas `@demo.com` que se listan en
+   `roble_seed/check_users.sql`.
+2. Ejecuta `check_users.sql` en la consola SQL de Roble: no debe faltar ninguna.
+   Si la tabla `member_review` aún no existe, créala antes con
+   `roble_schema/member_review.sql` (los permisos se ajustan después en Roble,
+   ver el archivo).
+3. Ejecuta `seed.sql`. Es una sola sentencia (entra todo o nada), se puede
+   repetir sin duplicar y devuelve cuántas filas insertó en cada tabla. Después,
+   `diagnostico_contadores` debe quedar sin filas.
 
 ## Arquitectura
 
@@ -143,7 +162,7 @@ código HTTP.
 ## Pruebas
 
 Ninguna prueba habla con Roble: todas usan falsos o datasources en memoria, y
-`__tests__/unit/sinRoble.test.ts` lo hace cumplir.
+`__tests__/unit/core/sinRoble.test.ts` lo hace cumplir.
 
 | Carpeta | Qué prueba | Comando |
 |---|---|---|

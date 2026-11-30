@@ -1,0 +1,53 @@
+name: Deploy web
+
+# Publica la app en GitHub Pages contra Roble (datos y fotos reales), para que
+# el equipo la pruebe desde un link. Se republica con cada push a `dev`.
+# Pide dos variables del repositorio (Settings → Variables → Actions):
+# ROBLE_BASE_URL y ROBLE_CONTRACT_ID. No son secretos: igual quedan en el bundle.
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Comprobar variables de Roble
+        run: |
+          test -n "$ROBLE_BASE_URL" && test -n "$ROBLE_CONTRACT_ID" || { echo "Faltan las variables ROBLE_BASE_URL y ROBLE_CONTRACT_ID del repositorio."; exit 1; }
+        env:
+          ROBLE_BASE_URL: ${{ vars.ROBLE_BASE_URL }}
+          ROBLE_CONTRACT_ID: ${{ vars.ROBLE_CONTRACT_ID }}
+      - run: npm run build:web
+        env:
+          EXPO_PUBLIC_ROBLE_BASE_URL: ${{ vars.ROBLE_BASE_URL }}
+          EXPO_PUBLIC_ROBLE_CONTRACT_ID: ${{ vars.ROBLE_CONTRACT_ID }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

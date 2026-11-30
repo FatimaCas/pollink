@@ -12,6 +12,8 @@ export const TABLES = {
   projectInvitation: "project_invitation",
   task: "task",
   contribution: "contribution",
+  userFollow: "user_follow",
+  memberReview: "member_review",
 } as const;
 
 // Consultas guardadas (`roble_queries/<nombre>.sql`), para `executeQueryByName`.
@@ -30,4 +32,12 @@ export const QUERIES = {
   filteredProjects: "proyectos_filtrados",
   // $1 carrera elegida, $2 solo abiertos. Opciones de la hoja de filtros.
   filterOptions: "opciones_filtros_proyectos",
+  // $1 texto normalizado, $2 carrera, $3 tamaño de página, $4 desplazamiento. Explorar.
+  searchProjects: "buscar_proyectos",
+  // $1 = ids de proyecto separados por coma. Miembros activos por proyecto.
+  activeMemberCounts: "conteo_miembros_activos",
+  // $1 = ids separados por coma. Varios proyectos en una lectura.
+  projectsByIds: "proyectos_por_ids",
+  // $1 = user_ids separados por coma. Nombre y foto de varias personas.
+  profilesByIds: "perfiles_por_ids",
 } as const;

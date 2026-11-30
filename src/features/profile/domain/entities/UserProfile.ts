@@ -12,7 +12,12 @@ export type UserProfile = {
   career: Career;
   bio: string;
   skills: string[];
+  // `fileId` de la foto en el bucket (o una URL directa), o null si no tiene.
+  photo: string | null;
 };
+
+// Lo mínimo para pintar a una persona en una lista: nombre y foto (o null).
+export type PersonCard = { name: string; photo: string | null };
 
 // "Programa - Institución", o lo que haya de los dos.
 export function academicInfo(profile: UserProfile): string {
@@ -30,5 +35,5 @@ export function isProfileComplete(profile: UserProfile): boolean {
 
 // Perfil vacío para quien aún no tiene fila en `profile`.
 export function emptyProfile(userId: string, name = ""): UserProfile {
-  return { userId, name, career: { program: "", institution: "" }, bio: "", skills: [] };
+  return { userId, name, career: { program: "", institution: "" }, bio: "", skills: [], photo: null };
 }

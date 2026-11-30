@@ -4,6 +4,8 @@ import React from "react";
 import { Container } from "@/src/core/di/container";
 import { DIProvider } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
+import { pickImage } from "@/src/features/files/presentation/pickImage";
+import { FileRepository } from "@/src/features/files/domain/repositories/FileRepository";
 import { ProjectsFailure } from "@/src/features/projects/domain/ProjectsFailure";
 import { ProjectRepository } from "@/src/features/projects/domain/repositories/ProjectRepository";
 import { useProjectInfoViewModel } from "@/src/features/projects/presentation/viewmodels/useProjectInfoViewModel";
@@ -13,11 +15,13 @@ import { ownProject } from "../../support/projectFixtures";
 import { fakeSession } from "../../support/sessionMock";
 
 let mockSession = fakeSession();
+jest.mock("@/src/features/files/presentation/pickImage", () => ({ pickImage: jest.fn() }));
 jest.mock("@/src/features/auth/presentation/context/SessionContext", () => ({ useSession: () => mockSession }));
 
 // La sesión es `u2`; por defecto, la dueña del proyecto.
-function render(projects: Partial<ProjectRepository>, requests: Partial<JoinRequestRepository> = {}) {
+function render(projects: Partial<ProjectRepository>, requests: Partial<JoinRequestRepository> = {}, files: Partial<FileRepository> = {}) {
   const c = new Container()
+    .register(TOKENS.FileRepo, fake<FileRepository>(files, "FileRepo"))
     .register(TOKENS.ProjectRepo, fake<ProjectRepository>({ getProject: async () => ownProject(), ...projects }, "ProjectRepo"))
     .register(TOKENS.JoinRequestRepo, fake<JoinRequestRepository>({ pendingCount: async () => 2, ...requests }, "JoinRequestRepo"));
   const wrapper = ({ children }: { children: React.ReactNode }) => <DIProvider container={c}>{children}</DIProvider>;
@@ -140,5 +144,116 @@ describe("close (C5)", () => {
     });
     expect(result.current.project?.status).toBe("open");
     expect(result.current.closing).toBe(false);
+  });
+});
+
+describe("foto", () => {
+  const image = { uri: "file:///f.jpg", fileName: "f.jpg", mimeType: "image/jpeg" };
+
+  test("elegir otra foto sube la nueva, la guarda y borra la anterior", async () => {
+    const uploadImage = jest.fn(async () => "file_new");
+    const remove = jest.fn(async () => undefined);
+    const updateBasicInfo = jest.fn(async () => ownProject({ imageUrl: "file_new" }));
+    const result = render({ getProject: async () => ownProject({ imageUrl: "file_old" }), updateBasicInfo }, {}, { uploadImage, remove });
+    await loaded(result);
+    (pickImage as jest.Mock).mockResolvedValueOnce(image);
+    await act(async () => result.current.choosePhoto());
+    expect(result.current.dirty).toBe(true);
+    await act(async () => {
+      expect(await result.current.save()).toBe(true);
+    });
+    expect(updateBasicInfo).toHaveBeenCalledWith({ projectId: "p1", draft: expect.objectContaining({ imageRef: "file_new" }) });
+    expect(remove).toHaveBeenCalledWith("file_old");
+    expect(result.current.dirty).toBe(false);
+  });
+
+  test("si guardar falla, borra la foto recién subida y deja la anterior", async () => {
+    const remove = jest.fn(async () => undefined);
+    const result = render(
+      {
+        getProject: async () => ownProject({ imageUrl: "file_old" }),
+        updateBasicInfo: async () => {
+          throw new ProjectsFailure("sin red");
+        },
+      },
+      {},
+      { uploadImage: async () => "file_new", remove },
+    );
+    await loaded(result);
+    (pickImage as jest.Mock).mockResolvedValueOnce(image);
+    await act(async () => result.current.choosePhoto());
+    await act(async () => {
+      expect(await result.current.save()).toBe(false);
+    });
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith("file_new");
+  });
+
+  test("quitar la foto manda null y borra el archivo", async () => {
+    const remove = jest.fn(async () => undefined);
+    const updateBasicInfo = jest.fn(async () => ownProject({ imageUrl: null }));
+    const result = render({ getProject: async () => ownProject({ imageUrl: "file_old" }), updateBasicInfo }, {}, { remove });
+    await loaded(result);
+    act(() => result.current.removePhoto());
+    expect(result.current.dirty).toBe(true);
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(updateBasicInfo).toHaveBeenCalledWith({ projectId: "p1", draft: expect.objectContaining({ imageRef: null }) });
+    expect(remove).toHaveBeenCalledWith("file_old");
+  });
+
+  test("una foto vieja con enlace directo no se manda a borrar", async () => {
+    const remove = jest.fn();
+    const result = render(
+      { getProject: async () => ownProject({ imageUrl: "https://x.co/a.jpg" }), updateBasicInfo: async () => ownProject() },
+      {},
+      { uploadImage: async () => "file_new", remove },
+    );
+    await loaded(result);
+    (pickImage as jest.Mock).mockResolvedValueOnce(image);
+    await act(async () => result.current.choosePhoto());
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("recargar al volver a la pantalla", () => {
+  test("no pisa lo que el creador escribió y no guardó", async () => {
+    const getProject = jest.fn(async () => ownProject({ title: "Original" }));
+    const result = render({ getProject });
+    await loaded(result);
+    act(() => result.current.setTitle("Mi cambio sin guardar"));
+    expect(result.current.dirty).toBe(true);
+    act(() => result.current.reload());
+    await waitFor(() => expect(getProject).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(result.current.draft.title).toBe("Mi cambio sin guardar");
+    expect(result.current.dirty).toBe(true);
+  });
+
+  test("sin cambios propios sí toma lo nuevo del servidor", async () => {
+    const getProject = jest.fn().mockResolvedValueOnce(ownProject({ title: "Original" })).mockResolvedValue(ownProject({ title: "Editado en otro lado" }));
+    const result = render({ getProject });
+    await loaded(result);
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.draft.title).toBe("Editado en otro lado"));
+    expect(result.current.dirty).toBe(false);
+  });
+
+  test("tras guardar, una recarga vuelve a traer lo del servidor", async () => {
+    const updateBasicInfo = jest.fn(async ({ draft }) => ownProject({ ...draft }));
+    const getProject = jest.fn().mockResolvedValueOnce(ownProject({ title: "A" })).mockResolvedValue(ownProject({ title: "Otro" }));
+    const result = render({ getProject, updateBasicInfo });
+    await loaded(result);
+    act(() => result.current.setTitle("B"));
+    await act(async () => {
+      await result.current.save();
+    });
+    expect(result.current.draft.title).toBe("B");
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.draft.title).toBe("Otro"));
   });
 });

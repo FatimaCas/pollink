@@ -4,7 +4,7 @@ import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
 import { messageOf } from "@/src/core/utils/formatters";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
-import { usePeopleNames } from "@/src/features/members/presentation/hooks/usePeopleNames";
+import { usePeople } from "@/src/features/members/presentation/hooks/usePeopleNames";
 import { ProjectTask } from "../../domain/entities/ProjectTask";
 import { TaskComment } from "../../domain/entities/TaskComment";
 import { TaskRepository } from "../../domain/repositories/TaskRepository";
@@ -55,7 +55,7 @@ export function useTaskCommentsViewModel(task: ProjectTask | null) {
 
   // Los nombres vienen del directorio de B; uno mismo es «Tú» y, mientras llega
   // un nombre, «Otra persona».
-  const nameFromDirectory = usePeopleNames(comments.map((c) => c.userId));
+  const { nameOf: nameFromDirectory, photoOf } = usePeople(comments.map((c) => c.userId));
   const authorOf = (comment: TaskComment) =>
     comment.userId === userId ? "Tú" : (nameFromDirectory(comment.userId) ?? "Otra persona");
 
@@ -77,5 +77,5 @@ export function useTaskCommentsViewModel(task: ProjectTask | null) {
     }
   };
 
-  return { comments, loaded, error, sending, authorOf, send, reload };
+  return { comments, loaded, error, sending, authorOf, photoOf: (comment: TaskComment) => photoOf(comment.userId), send, reload };
 }

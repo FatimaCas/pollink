@@ -1,6 +1,6 @@
 import { RobleClient } from "@/src/core/roble/RobleClient";
 import { Row } from "@/src/core/roble/guard";
-import { TABLES } from "@/src/core/roble/tables";
+import { QUERIES, TABLES } from "@/src/core/roble/tables";
 import { encodeLists } from "./encodeLists";
 import { ProjectDataSource } from "./ProjectDataSource";
 
@@ -30,10 +30,18 @@ export class ProjectRemoteDataSource implements ProjectDataSource {
     await this.client.db.delete(TABLES.project, id);
   }
 
+  async readMemberCounts(projectIds: string[]) {
+    const result = await this.client.db.executeQueryByName(QUERIES.activeMemberCounts, [projectIds.join(",")]);
+    return result.rows;
+  }
+
+  async readProjectsByIds(projectIds: string[]) {
+    const result = await this.client.db.executeQueryByName(QUERIES.projectsByIds, [projectIds.join(",")]);
+    return result.rows;
+  }
+
   async readMembers(filters?: Row) {
-    // `project_member` no es pública: un invitado no la puede leer (ver el
-    // handoff de D para A). Mejor contar cero que tumbar la lista.
-    if (this.client.readsPublicly) return [];
-    return this.client.db.read(TABLES.projectMember, filters);
+    // `project_member` es pública: un invitado o quien no inició sesión también la lee.
+    return this.client.readPublicOrPrivate(TABLES.projectMember, filters);
   }
 }

@@ -1,5 +1,6 @@
 import { guardRoble, parseDate, Row, textOrNull, toNumber, toStringList } from "@/src/core/roble/guard";
 import { Clock, systemClock } from "@/src/core/utils/clock";
+import { normalizeLabel } from "@/src/core/utils/normalizeLabel";
 import { DiscoverFailure } from "../../domain/DiscoverFailure";
 import { DiscoverProject, ProjectStatus } from "../../domain/entities/DiscoverProject";
 import { FilterOption, FilterOptions } from "../../domain/entities/ProjectFilter";
@@ -16,22 +17,32 @@ export class DiscoverRepositoryImpl implements DiscoverRepository {
   async feedPage({ filter, limit, offset }: Parameters<DiscoverRepository["feedPage"]>[0]): Promise<FeedPage> {
     const rows = await this.guard(() =>
       this.source.queryFeed({
-        career: filter.career ?? "",
-        skill: filter.skill ?? "",
+        careers: filter.careers,
+        skills: filter.skills,
         onlyOpen: filter.onlyOpen,
         limit,
         offset,
       }),
     );
-    return {
-      projects: rows.map(toProject).filter((p) => p.id !== ""),
-      // `total` viaja en cada fila (COUNT(*) OVER ()); sin filas, no hay nada.
-      total: rows.length > 0 ? toNumber(rows[0].total) : 0,
-    };
+    return toPage(rows);
   }
 
-  async filterOptions({ career, onlyOpen }: Parameters<DiscoverRepository["filterOptions"]>[0]): Promise<FilterOptions> {
-    const rows = await this.guard(() => this.source.queryFilterOptions({ career: career ?? "", onlyOpen }));
+  async searchPage({ text, filter, limit, offset }: Parameters<DiscoverRepository["searchPage"]>[0]): Promise<FeedPage> {
+    const rows = await this.guard(() =>
+      this.source.querySearch({
+        text: normalizeLabel(text),
+        careers: filter.careers,
+        skills: filter.skills,
+        onlyOpen: filter.onlyOpen,
+        limit,
+        offset,
+      }),
+    );
+    return toPage(rows);
+  }
+
+  async filterOptions({ careers, onlyOpen }: Parameters<DiscoverRepository["filterOptions"]>[0]): Promise<FilterOptions> {
+    const rows = await this.guard(() => this.source.queryFilterOptions({ careers, onlyOpen }));
     const toOption = (r: Row): FilterOption => ({ key: String(r.key), label: String(r.label), count: toNumber(r.project_count) });
     const byKey = (a: FilterOption, b: FilterOption) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
     return {
@@ -54,12 +65,10 @@ export class DiscoverRepositoryImpl implements DiscoverRepository {
     const rows = (await this.saved(userId)).sort(
       (a, b) => parseDate(b.createdAt).getTime() - parseDate(a.createdAt).getTime(),
     );
-    const projects: DiscoverProject[] = [];
-    for (const r of rows) {
-      const project = await this.projectById(String(r.project_id));
-      if (project) projects.push(project);
-    }
-    return projects;
+    // Una lectura por proyecto, todas a la vez (antes, una tras otra); el orden
+    // del más reciente primero se conserva.
+    const found = await Promise.all(rows.map((r) => this.projectById(String(r.project_id))));
+    return found.filter((p): p is DiscoverProject => p !== null);
   }
 
   async save({ userId, projectId }: { userId: string; projectId: string }) {
@@ -90,6 +99,14 @@ export class DiscoverRepositoryImpl implements DiscoverRepository {
   private guard<T>(action: () => Promise<T>) {
     return guardRoble(action, (message) => new DiscoverFailure(message));
   }
+}
+
+function toPage(rows: Row[]): FeedPage {
+  return {
+    projects: rows.map(toProject).filter((p) => p.id !== ""),
+    // `total` viaja en cada fila (COUNT(*) OVER ()); sin filas, no hay nada.
+    total: rows.length > 0 ? toNumber(rows[0].total) : 0,
+  };
 }
 
 function toProject(row: Row): DiscoverProject {

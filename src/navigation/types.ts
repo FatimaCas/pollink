@@ -8,23 +8,29 @@ import { NavigatorScreenParams } from "@react-navigation/native";
 // Pestañas de la barra inferior.
 export type TabParamList = {
   Discover: undefined; // A · discover
+  Explore: undefined; // A · discover (búsqueda)
+  Create: undefined; // el «+»: no es pantalla, abre CreateProject
   Projects: undefined; // C · projects
   Profile: undefined; // B · profile
 };
 
 // Pantallas del stack raíz.
+export type ProjectWorkspaceTab = "members" | "tasks" | "assignments";
+
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList>;
 
   // A · auth
   Login: undefined;
   Register: undefined;
+  // Guardar la cuenta de invitado (correo y contraseña).
+  UpgradeAccount: undefined;
 
   // A · discover y requests
   ApplicationSent: { projectId: string };
   CollaborationRequests: { projectId: string };
   ApplicantDetail: { requestId: string };
-  RequestDecision: { requestId: string; accepted: boolean };
+  RequestDecision: { requestId: string; projectId: string; name: string; accepted: boolean };
 
   // B · profile y trust
   Onboarding: undefined;
@@ -34,17 +40,17 @@ export type RootStackParamList = {
   PersonProfile: { userId: string; projectId?: string };
   // `onlyPrevious`: solo proyectos cerrados (desde la ficha de un aplicante).
   CollaborationHistory: { userId: string; onlyPrevious?: boolean };
-  TrustIndicators: { userId: string };
+  ReviewTeam: { projectId: string };
 
   // C · projects e invitations
   ProjectDetail: { projectId: string };
-  ProjectInfo: { projectId: string };
+  // `tab` vive en la ruta para que la navegación guardada lo restaure al recargar.
+  ProjectInfo: { projectId: string; tab?: "progress" | "info" };
   CreateProject: undefined;
   Invitations: undefined;
 
   // D · members y tasks
-  ProjectMembers: { projectId: string };
-  TaskBoard: { projectId: string };
+  ProjectWorkspace: { projectId: string; tab: ProjectWorkspaceTab };
   TaskDetail: { projectId: string; taskId: string };
 };
 

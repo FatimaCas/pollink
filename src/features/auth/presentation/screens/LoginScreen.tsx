@@ -5,17 +5,18 @@ import { Button, Divider, HelperText, Text, TextInput } from "react-native-paper
 
 import { BrandHeader } from "@/src/core/components/BrandHeader";
 import { spacing } from "@/src/theme/tokens";
-import { useSession } from "../context/SessionContext";
+import { useAuthForm, useSession } from "../context/SessionContext";
 
 // Entrar con correo y contraseña, o seguir como invitado: un invitado puede
 // mirar, guardar proyectos y comentar, pero no postularse ni crear proyectos.
 export default function LoginScreen() {
   const navigation = useNavigation();
   const session = useSession();
+  const authForm = useAuthForm();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const { clearError } = session;
+  const { clearError } = authForm;
 
   useEffect(() => {
     clearError();
@@ -60,12 +61,12 @@ export default function LoginScreen() {
           onChangeText={setPassword}
           onSubmitEditing={submit}
         />
-        {session.error ? (
+        {authForm.error ? (
           <HelperText type="error" testID={LoginScreen.errorKey}>
-            {session.error}
+            {authForm.error}
           </HelperText>
         ) : null}
-        <Button testID={LoginScreen.submitButtonKey} mode="contained" onPress={submit} loading={session.busy} disabled={session.busy} contentStyle={styles.cta}>
+        <Button testID={LoginScreen.submitButtonKey} mode="contained" onPress={submit} loading={authForm.busy} disabled={authForm.busy} contentStyle={styles.cta}>
           Entrar
         </Button>
         <Button testID={LoginScreen.registerButtonKey} onPress={() => navigation.navigate("Register")}>
@@ -76,7 +77,7 @@ export default function LoginScreen() {
           <Text variant="labelMedium">o</Text>
           <Divider style={styles.flex} />
         </View>
-        <Button testID={LoginScreen.guestButtonKey} mode="outlined" icon="account-outline" onPress={continueAsGuest} disabled={session.busy} contentStyle={styles.cta}>
+        <Button testID={LoginScreen.guestButtonKey} mode="outlined" icon="account-outline" onPress={continueAsGuest} disabled={authForm.busy} contentStyle={styles.cta}>
           Continuar como invitado
         </Button>
         <Text variant="bodySmall" style={styles.center}>

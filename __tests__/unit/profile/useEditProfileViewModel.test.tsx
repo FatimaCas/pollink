@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import React from "react";
 
+import { FileRepository } from "@/src/features/files/domain/repositories/FileRepository";
 import { Container } from "@/src/core/di/container";
 import { DIProvider } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
@@ -13,9 +14,9 @@ import { profile } from "../../support/profileFixtures";
 const mockShow = jest.fn();
 jest.mock("@/src/core/feedback/SnackbarProvider", () => ({ useSnackbar: () => mockShow }));
 
-function render(repo: Partial<ProfileRepository> = {}) {
+function render(repo: Partial<ProfileRepository> = {}, files: Partial<FileRepository> = {}) {
   const saved: ProfileUpdate[] = [];
-  const container = new Container().register(
+  const container = new Container().register(TOKENS.FileRepo, fake<FileRepository>(files, "FileRepo")).register(
     TOKENS.ProfileRepo,
     fake<ProfileRepository>(
       {
@@ -125,4 +126,57 @@ test("isEmpty: sin nada escrito es verdadero; con cualquier dato, falso", async 
   expect(result.current.isEmpty).toBe(true);
   act(() => result.current.setProgram("Derecho"));
   expect(result.current.isEmpty).toBe(false);
+});
+
+describe("foto de perfil", () => {
+  const picked = { uri: "file:///a.jpg", fileName: "a.jpg", mimeType: "image/jpeg", folder: "avatars" };
+  const ready = async (r: ReturnType<typeof render>) => waitFor(() => expect(r.result.current.loading).toBe(false));
+
+  test("elegir una foto la sube al guardar, la manda y borra la anterior", async () => {
+    const uploadImage = jest.fn(async () => "nueva");
+    const remove = jest.fn(async () => undefined);
+    const r = render({ getMyProfile: async () => profile({ photo: "vieja" }) }, { uploadImage, remove });
+    await ready(r);
+    act(() => r.result.current.setPhoto(picked));
+    expect(r.result.current.photoUri).toBe(picked.uri);
+    await act(async () => {
+      await r.result.current.save();
+    });
+    expect(uploadImage).toHaveBeenCalledWith(picked);
+    expect(r.saved[0].photoRef).toBe("nueva");
+    expect(remove).toHaveBeenCalledWith("vieja");
+  });
+
+  test("quitar la foto manda null y borra el archivo; sin tocarla no manda nada", async () => {
+    const remove = jest.fn(async () => undefined);
+    const r = render({ getMyProfile: async () => profile({ photo: "vieja" }) }, { remove });
+    await ready(r);
+    await act(async () => {
+      await r.result.current.save();
+    });
+    expect(r.saved[0].photoRef).toBeUndefined();
+    expect(remove).not.toHaveBeenCalled();
+    act(() => r.result.current.removePhoto());
+    expect(r.result.current.shownPhoto).toBeNull();
+    await act(async () => {
+      await r.result.current.save();
+    });
+    expect(r.saved[1].photoRef).toBeNull();
+    expect(remove).toHaveBeenCalledWith("vieja");
+  });
+
+  test("si guardar falla, borra la foto recién subida y conserva la anterior", async () => {
+    const remove = jest.fn(async () => undefined);
+    const r = render(
+      { updateMyProfile: async () => { throw new Error("sin red"); } },
+      { uploadImage: async () => "nueva", remove },
+    );
+    await ready(r);
+    act(() => r.result.current.setPhoto(picked));
+    await act(async () => {
+      expect(await r.result.current.save()).toBe(false);
+    });
+    expect(remove).toHaveBeenCalledWith("nueva");
+    expect(remove).not.toHaveBeenCalledWith("vieja");
+  });
 });

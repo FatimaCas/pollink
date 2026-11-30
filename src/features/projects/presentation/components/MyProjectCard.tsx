@@ -1,26 +1,45 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Chip, ProgressBar, Text, TouchableRipple, useTheme } from "react-native-paper";
+import { IconButton, Text, TouchableRipple, useTheme } from "react-native-paper";
 
+import { RemoteImage } from "@/src/core/components/RemoteImage";
 import { radius, spacing } from "@/src/theme/tokens";
-import { isOpen, Project } from "../../domain/entities/Project";
+import { Project } from "../../domain/entities/Project";
+import { ProjectStatusLabel } from "./ProjectStatusLabel";
 
-// Un proyecto en la pestaña Proyectos: título, descripción, avance con su
-// porcentaje, cuántos integrantes tiene y sus carreras. Sigue la tarjeta del
-// feed (mismo fondo y chips), sin el marcador de guardar: aquí ya es tuyo.
+// Un proyecto en la pestaña Proyectos, como la tarjeta del Figma: el nombre
+// arriba en pequeño, la descripción en grande y, abajo, cuántos miembros
+// tiene, su estado y —en los propios— cuántas solicitudes esperan respuesta.
+// `note` es una marca corta a la derecha del nombre (p. ej. «Pendiente»). Con
+// `onToggleSaved` lleva el marcador de guardado (la sección «Guardados»).
+// Basta con lo que se pinta: sirve también para el `DiscoverProject` de
+// Guardados, que puede no traer los miembros (entonces no se muestran).
+export type MyProjectCardProject = Pick<Project, "id" | "title" | "description" | "status"> & {
+  memberCount: number | null;
+  imageUrl?: string | null;
+};
+
 export function MyProjectCard({
   project,
   onPress,
+  requestCount,
+  note,
+  saved,
+  onToggleSaved,
   testID = `myProjectCard.${project.id}`,
 }: {
-  project: Project;
+  project: MyProjectCardProject;
   onPress: () => void;
+  requestCount?: number;
+  note?: string;
+  saved?: boolean;
+  onToggleSaved?: () => void;
   testID?: string;
 }) {
   const theme = useTheme();
-  const muted = { color: theme.colors.onSurfaceVariant };
-  const members = `${project.memberCount} ${project.memberCount === 1 ? "integrante" : "integrantes"}`;
+  const members =
+    project.memberCount == null ? null : `${project.memberCount} ${project.memberCount === 1 ? "Miembro" : "Miembros"}`;
   return (
     <TouchableRipple
       onPress={onPress}
@@ -30,42 +49,56 @@ export function MyProjectCard({
       testID={testID}
     >
       <View style={styles.content}>
+        {project.imageUrl ? (
+          <View style={styles.photo}>
+            <RemoteImage fileRef={project.imageUrl} style={StyleSheet.absoluteFill} testID={`${testID}.photo`} />
+          </View>
+        ) : null}
         <View style={styles.titleRow}>
-          <Text variant="titleMedium" numberOfLines={1} style={styles.title}>
+          <Text variant="labelLarge" numberOfLines={1} style={styles.title}>
             {project.title}
           </Text>
-          {!isOpen(project) ? (
-            <View style={styles.closed} testID={`${testID}.closed`}>
-              <MaterialCommunityIcons name="lock-outline" size={14} color={theme.colors.onSurface} />
-              <Text variant="labelSmall">Cerrado</Text>
+          {note ? (
+            <View style={[styles.note, { backgroundColor: theme.colors.primary }]} testID={`${testID}.note`}>
+              <Text variant="labelSmall" style={{ color: theme.colors.onPrimary }}>
+                {note}
+              </Text>
             </View>
           ) : null}
+          {onToggleSaved ? (
+            <IconButton
+              icon={saved ? "bookmark" : "bookmark-outline"}
+              iconColor={theme.colors.onSurface}
+              size={20}
+              style={styles.save}
+              onPress={onToggleSaved}
+              accessibilityLabel={saved ? "Quitar de guardados" : "Guardar proyecto"}
+              testID={`${testID}.save`}
+            />
+          ) : null}
         </View>
-        <Text variant="bodyMedium" numberOfLines={2} style={muted}>
+        <Text variant="titleMedium" numberOfLines={2} style={{ color: theme.colors.onSurfaceVariant }}>
           {project.description}
         </Text>
-        <View style={styles.progressRow}>
-          <ProgressBar
-            progress={project.progress / 100}
-            color={theme.colors.primary}
-            style={[styles.progress, { backgroundColor: theme.colors.surface }]}
-          />
-          <Text variant="labelSmall" testID={`${testID}.percent`}>
-            {Math.round(project.progress)}%
-          </Text>
-        </View>
         <View style={styles.footer}>
-          <View style={styles.members}>
-            <MaterialCommunityIcons name="account-group-outline" size={16} color={theme.colors.onSurfaceVariant} />
-            <Text variant="labelMedium" style={muted} testID={`${testID}.members`}>
-              {members}
-            </Text>
-          </View>
-          {project.jobs.slice(0, 2).map((job) => (
-            <Chip key={job} compact style={{ backgroundColor: theme.colors.primary }} textStyle={{ color: theme.colors.onPrimary }}>
-              {job}
-            </Chip>
-          ))}
+          {members ? (
+            <View style={styles.item}>
+              <MaterialCommunityIcons name="account-group" size={18} color={theme.colors.onSurface} />
+              <Text variant="labelMedium" testID={`${testID}.members`}>
+                {members}
+              </Text>
+            </View>
+          ) : null}
+          <View style={styles.spacer} />
+          <ProjectStatusLabel status={project.status} testID={`${testID}.status`} />
+          {requestCount !== undefined ? (
+            <View style={styles.item}>
+              <MaterialCommunityIcons name="email-outline" size={14} color={theme.colors.onSurface} />
+              <Text variant="labelSmall" testID={`${testID}.requests`}>
+                ({requestCount}) {requestCount === 1 ? "Solicitud" : "Solicitudes"}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
     </TouchableRipple>
@@ -73,13 +106,15 @@ export function MyProjectCard({
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.md * 2, marginHorizontal: spacing.gutter, marginBottom: spacing.md, overflow: "hidden" },
-  content: { padding: spacing.md, gap: spacing.xs },
+  card: { borderRadius: radius.md, marginHorizontal: spacing.gutter, marginBottom: spacing.md, overflow: "hidden" },
+  content: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.xs },
+  photo: { aspectRatio: 4 / 3, borderRadius: radius.sm, overflow: "hidden", marginBottom: spacing.xs },
   titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  title: { flex: 1, fontWeight: "700" },
-  closed: { flexDirection: "row", alignItems: "center", gap: 2 },
-  progressRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  progress: { flex: 1, height: 12, borderRadius: radius.sm },
-  footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
-  members: { flexDirection: "row", alignItems: "center", gap: 4, marginRight: spacing.xs },
+  title: { flex: 1 },
+  // El botón no agranda la fila: se come su margen y parte del relleno.
+  save: { margin: -spacing.sm, marginLeft: 0 },
+  note: { borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  footer: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.sm },
+  item: { flexDirection: "row", alignItems: "center", gap: 4 },
+  spacer: { flex: 1 },
 });

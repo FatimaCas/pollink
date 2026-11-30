@@ -32,6 +32,12 @@ function setup() {
 }
 
 describe("createProject", () => {
+  test("crea el proyecto con la foto que se le da", async () => {
+    const { repo } = setup();
+    expect((await repo.createProject({ draft: { ...draft, imageRef: "file_1" }, ownerId: "u_ana" })).imageUrl).toBe("file_1");
+    expect((await repo.createProject({ draft, ownerId: "u_ana" })).imageUrl).toBeNull();
+  });
+
   test("crea el proyecto abierto, limpio y sin miembros", async () => {
     const { repo, data } = setup();
     const created = await repo.createProject({ draft, ownerId: "u_ana" });
@@ -132,6 +138,14 @@ describe("updateBasicInfo y closeProject", () => {
     expect(updated).toMatchObject({ id: "p1", title: "Huerta", jobs: ["Diseño"] });
   });
 
+  test("la foto: sin imageRef no cambia, con fileId se guarda y con null se quita", async () => {
+    const { repo, project } = setup();
+    project({ _id: "p1", _owner: "u_ana", title: "Viejo", description: "x", imageUrl: "file_1" });
+    expect((await repo.updateBasicInfo({ projectId: "p1", draft })).imageUrl).toBe("file_1");
+    expect((await repo.updateBasicInfo({ projectId: "p1", draft: { ...draft, imageRef: "file_2" } })).imageUrl).toBe("file_2");
+    expect((await repo.updateBasicInfo({ projectId: "p1", draft: { ...draft, imageRef: null } })).imageUrl).toBeNull();
+  });
+
   test("un proyecto cerrado no se edita", async () => {
     const { repo, project } = setup();
     project({ _id: "p1", _owner: "u_ana", status: "closed" });
@@ -179,4 +193,107 @@ test("el contenedor local registra ProjectRepo con proyectos de demo", async () 
   // Los siembra `registerDiscoverLocal` (A): los dos de Ana, el más nuevo primero.
   expect(mine.map((p) => p.id)).toEqual(["p_4", "p_1"]);
   expect(mine[0].memberCount).toBe(1);
+});
+
+describe("lecturas de project_member", () => {
+  // Contar miembros de varios proyectos lee la tabla entera: que sea una vez por
+  // operación, y nunca cuando basta con lo filtrado.
+  function spied() {
+    const data = new DummyData({ latencyMs: 0 });
+    // Sin las consultas en lote: es el camino de caída cuando no están registradas.
+    const source: ProjectDataSource = Object.assign(new ProjectInMemoryDataSource(data), {
+      readMemberCounts: undefined,
+      readProjectsByIds: undefined,
+    });
+    const readMembers = jest.spyOn(source, "readMembers");
+    const repo = new ProjectRepositoryImpl(source, () => NOW);
+    const project = (row: Row) => data.table(TABLES.project).push({ status: "open", ...row });
+    return { data, repo, project, readMembers };
+  }
+  const tableReads = (readMembers: jest.SpyInstance) => readMembers.mock.calls.filter(([f]) => f === undefined).length;
+
+  test("getProjectsOfPerson con varios proyectos lee la tabla entera una sola vez", async () => {
+    const { repo, data, project, readMembers } = spied();
+    project({ _id: "mio", _owner: "u_ana" });
+    project({ _id: "mio2", _owner: "u_ana" });
+    project({ _id: "colaboro", _owner: "u_beto" });
+    project({ _id: "colaboro2", _owner: "u_carla" });
+    data.table(TABLES.projectMember).push(member("mio", "u_ana"), member("colaboro", "u_ana"), member("colaboro2", "u_ana"), member("colaboro", "u_beto"));
+    const mine = await repo.getProjectsOfPerson("u_ana");
+    expect(mine.map((p) => p.id).sort()).toEqual(["colaboro", "colaboro2", "mio", "mio2"]);
+    expect(mine.find((p) => p.id === "colaboro")?.memberCount).toBe(2);
+    expect(tableReads(readMembers)).toBe(1);
+  });
+
+  test("con un solo proyecto no lee la tabla entera", async () => {
+    const { repo, data, project, readMembers } = spied();
+    project({ _id: "mio", _owner: "u_ana" });
+    data.table(TABLES.projectMember).push(member("mio", "u_ana"));
+    await repo.getProjectsOfPerson("u_ana");
+    expect(tableReads(readMembers)).toBe(0);
+  });
+
+  test("si la lectura de la tabla falla, la operación falla con ProjectsFailure", async () => {
+    const { repo, project, readMembers } = spied();
+    project({ _id: "a", _owner: "u_ana" });
+    project({ _id: "b", _owner: "u_ana" });
+    readMembers.mockImplementation(async (filters?: Row) => {
+      if (filters === undefined) throw new RobleApiHttpException(500, "boom");
+      return [];
+    });
+    await expect(repo.getProjectsOfPerson("u_ana")).rejects.toBeInstanceOf(ProjectsFailure);
+  });
+});
+
+describe("consultas en lote", () => {
+  function batched(overrides: Partial<ProjectDataSource> = {}) {
+    const data = new DummyData({ latencyMs: 0 });
+    const inner = new ProjectInMemoryDataSource(data);
+    const source = fake<ProjectDataSource>({
+      readProject: jest.fn((id: string) => inner.readProject(id)),
+      readProjects: (f?: Row) => inner.readProjects(f),
+      readMembers: jest.fn((f?: Row) => inner.readMembers(f)),
+      readProjectsByIds: jest.fn((ids: string[]) => inner.readProjectsByIds(ids)),
+      readMemberCounts: jest.fn((ids: string[]) => inner.readMemberCounts(ids)),
+      ...overrides,
+    });
+    const repo = new ProjectRepositoryImpl(source, () => NOW);
+    const project = (row: Row) => data.table(TABLES.project).push({ status: "open", ...row });
+    return { data, source, repo, project };
+  }
+
+  test("getProjects con varios ids hace una consulta y respeta el orden pedido", async () => {
+    const { repo, source, project, data } = batched();
+    project({ _id: "a" });
+    project({ _id: "b" });
+    data.table(TABLES.projectMember).push(member("a", "u1"), member("a", "u2"), member("b", "u1"));
+    const got = await repo.getProjects(["b", "x", "a"]);
+    expect(got.map((p) => [p.id, p.memberCount])).toEqual([["b", 1], ["a", 2]]);
+    expect(source.readProjectsByIds).toHaveBeenCalledTimes(1);
+    expect(source.readMemberCounts).toHaveBeenCalledTimes(1);
+    expect(source.readProject).not.toHaveBeenCalled();
+    expect(source.readMembers).not.toHaveBeenCalled();
+  });
+
+  test("con un solo id no usa las consultas en lote", async () => {
+    const { repo, source, project } = batched();
+    project({ _id: "a" });
+    await repo.getProjects(["a"]);
+    expect(source.readProjectsByIds).not.toHaveBeenCalled();
+    expect(source.readMemberCounts).not.toHaveBeenCalled();
+  });
+
+  test("si las consultas no están registradas, cae a una lectura por proyecto", async () => {
+    const boom = async () => {
+      throw new RobleApiHttpException(404, "query not found");
+    };
+    const { repo, source, project, data } = batched({ readProjectsByIds: boom, readMemberCounts: boom });
+    project({ _id: "a" });
+    project({ _id: "b" });
+    data.table(TABLES.projectMember).push(member("a", "u1"), member("b", "u1"), member("b", "u2"));
+    const got = await repo.getProjects(["a", "b"]);
+    expect(got.map((p) => [p.id, p.memberCount])).toEqual([["a", 1], ["b", 2]]);
+    expect(source.readProject).toHaveBeenCalledTimes(2);
+    expect(source.readMembers).toHaveBeenCalledTimes(1);
+  });
 });

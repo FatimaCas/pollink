@@ -29,7 +29,7 @@ export function SelectField<T>({
         visible={open}
         onDismiss={() => setOpen(false)}
         anchor={
-          <Pressable onPress={() => !disabled && setOpen(true)} accessibilityLabel={label} accessibilityRole="button" testID={testID}>
+          <Pressable onPress={() => !disabled && setOpen(true)} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled: !!disabled, expanded: open }} testID={testID}>
             <View pointerEvents="none">
               <TextInput
                 mode="outlined"
@@ -45,9 +45,10 @@ export function SelectField<T>({
       >
         {options.map((o) => (
           <Menu.Item
-            key={o.label}
+            key={String(o.value)}
             testID={testID ? `${testID}.${String(o.value)}` : undefined}
             title={o.label}
+            accessibilityState={{ selected: o.value === value }}
             onPress={() => {
               setOpen(false);
               onSelect(o.value);

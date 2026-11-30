@@ -9,14 +9,20 @@ import { DiscoverRepository } from "@/src/features/discover/domain/repositories/
 import ApplicationSentScreen from "@/src/features/discover/presentation/screens/ApplicationSentScreen";
 import { InvitationRepository } from "@/src/features/invitations/domain/repositories/InvitationRepository";
 import { MembersRepository } from "@/src/features/members/domain/repositories/MembersRepository";
+import { ProfileRepository } from "@/src/features/profile/domain/repositories/ProfileRepository";
+import { ProjectRepository } from "@/src/features/projects/domain/repositories/ProjectRepository";
 import { JoinRequestRepository } from "@/src/features/requests/domain/repositories/JoinRequestRepository";
+import { NO_TRUST, TrustMetrics } from "@/src/features/trust/domain/entities/TrustMetrics";
+import { TrustRepository } from "@/src/features/trust/domain/repositories/TrustRepository";
 import { ApplyToProject } from "@/src/features/requests/presentation/components/ApplyToProject";
 import { ConfirmApplicationDialog } from "@/src/features/requests/presentation/components/ConfirmApplicationDialog";
+import { ProfileView } from "@/src/features/profile/presentation/components/ProfileView";
 import ApplicantDetailScreen from "@/src/features/requests/presentation/screens/ApplicantDetailScreen";
 import CollaborationRequestsScreen from "@/src/features/requests/presentation/screens/CollaborationRequestsScreen";
 import RequestDecisionScreen from "@/src/features/requests/presentation/screens/RequestDecisionScreen";
 import { project } from "../../support/discoverFixtures";
 import { fake } from "../../support/fake";
+import { profile } from "../../support/profileFixtures";
 import { renderScreen } from "../../support/renderScreen";
 import { joinRequest } from "../../support/requestFixtures";
 
@@ -40,12 +46,23 @@ jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ navigate: mockNavigate, dispatch: mockDispatch, addListener: () => () => {}, setOptions: () => {} }),
 }));
 
-function containerWith(requests: Partial<JoinRequestRepository>, members: Partial<MembersRepository> = {}, discover: Partial<DiscoverRepository> = {}) {
+const ANA = profile({ userId: "u_ana", name: "Ana Ruiz", career: { program: "Ingeniería de Sistemas", institution: "Uninorte" }, skills: ["React", "Figma", "SQL", "UX"] });
+const ANA_TRUST: TrustMetrics = { commitment: 75, fulfillment: 80, onTime: 70, completedProjects: 75, hasHistory: true };
+
+function containerWith(
+  requests: Partial<JoinRequestRepository>,
+  members: Partial<MembersRepository> = {},
+  discover: Partial<DiscoverRepository> = {},
+  { profiles = {}, trust = ANA_TRUST }: { profiles?: Partial<ProfileRepository>; trust?: TrustMetrics } = {},
+) {
   return new Container()
     .register(TOKENS.JoinRequestRepo, fake<JoinRequestRepository>(requests, "JoinRequestRepo"))
     .register(TOKENS.MembersRepo, fake<MembersRepository>(members, "MembersRepo"))
     .register(TOKENS.InvitationRepo, fake<InvitationRepository>({ cancelPending: async () => 0 }, "InvitationRepo"))
-    .register(TOKENS.DiscoverRepo, fake<DiscoverRepository>(discover, "DiscoverRepo"));
+    .register(TOKENS.DiscoverRepo, fake<DiscoverRepository>(discover, "DiscoverRepo"))
+    .register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getProfileOf: async (id) => (id === "u_ana" ? ANA : profile({ userId: id, name: "" })), ...profiles }, "ProfileRepo"))
+    .register(TOKENS.TrustRepo, fake<TrustRepository>({ getTrustMetricsOf: async () => trust, getCommitmentScores: async (ids) => Object.fromEntries(ids.filter((id) => id === "u_ana").map((id) => [id, trust.commitment ?? 0])) }, "TrustRepo"))
+    .register(TOKENS.ProjectRepo, fake<ProjectRepository>({ getProject: async () => ({ title: "Fresitas" }) as never, getProjectsOfPerson: async () => [] }, "ProjectRepo"));
 }
 
 beforeEach(() => {
@@ -127,14 +144,41 @@ describe("lista de solicitudes (A8)", () => {
   beforeEach(() => {
     mockParams = { projectId: "p1" };
   });
+  const list = [joinRequest({ id: "a" }), joinRequest({ id: "b", userId: "u_bo", state: "rejected" })];
 
-  test("cuenta las pendientes, marca las resueltas y abre la ficha al tocar", async () => {
-    const list = [joinRequest({ id: "a" }), joinRequest({ id: "b", state: "rejected" })];
+  test("muestra el proyecto, cuenta las pendientes y nombra a cada aplicante", async () => {
     renderScreen(CollaborationRequestsScreen, containerWith({ requestsForProject: async () => list }));
     expect(await screen.findByText("1 solicitud pendiente")).toBeTruthy();
-    expect(screen.getByTestId("requests.row.b.subtitle").props.children).toMatch(/^Rechazada/);
-    fireEvent.press(screen.getByTestId("requests.row.a"));
+    expect(await screen.findByText("Fresitas")).toBeTruthy();
+    expect(await screen.findByTestId("requests.row.a.name")).toHaveTextContent("Ana Ruiz");
+    expect(screen.queryByText("Aplicante")).toBeNull();
+    expect(screen.getByText("Ingeniería de Sistemas - Uninorte")).toBeTruthy();
+    // Tres habilidades y el resto contado.
+    expect(screen.getByText("React")).toBeTruthy();
+    expect(screen.getByText("+1")).toBeTruthy();
+    expect(screen.getByTestId("requests.row.a.trust")).toHaveTextContent("75%");
+  });
+
+  test("«Pendientes» y «Resueltas» van por separado; las resueltas dicen su estado", async () => {
+    renderScreen(CollaborationRequestsScreen, containerWith({ requestsForProject: async () => list }));
+    expect(await screen.findByText("Pendientes (1)")).toBeTruthy();
+    expect(screen.queryByTestId("requests.row.b")).toBeNull();
+    fireEvent.press(screen.getByTestId("requests.tabs.resolved"));
+    expect(await screen.findByTestId("requests.row.b")).toBeTruthy();
+    expect(screen.queryByTestId("requests.row.a")).toBeNull();
+    expect(screen.getByTestId("requests.row.b.state")).toHaveTextContent(/Rechazada$/);
+  });
+
+  test("tocar una solicitud abre el perfil del aplicante", async () => {
+    renderScreen(CollaborationRequestsScreen, containerWith({ requestsForProject: async () => list }));
+    fireEvent.press(await screen.findByTestId("requests.row.a"));
     expect(mockNavigate).toHaveBeenCalledWith("ApplicantDetail", { requestId: "a" });
+  });
+
+  test("sin pendientes pero con resueltas dice que está al día", async () => {
+    renderScreen(CollaborationRequestsScreen, containerWith({ requestsForProject: async () => [list[1]] }));
+    expect(await screen.findByText("Estás al día")).toBeTruthy();
+    expect(screen.getByText("Nada pendiente")).toBeTruthy();
   });
 
   test("sin solicitudes muestra el vacío", async () => {
@@ -150,7 +194,7 @@ describe("lista de solicitudes (A8)", () => {
   });
 });
 
-describe("ficha del aplicante (A8)", () => {
+describe("perfil del aplicante (A8)", () => {
   beforeEach(() => {
     mockParams = { requestId: "r1" };
   });
@@ -160,6 +204,24 @@ describe("ficha del aplicante (A8)", () => {
     decide: async () => joinRequest({ state: "accepted" }),
     cancelPending: async () => 0,
     ...over,
+  });
+
+  test("muestra el perfil completo del aplicante con sus indicadores y la solicitud", async () => {
+    renderScreen(ApplicantDetailScreen, containerWith(accepting()));
+    expect(await screen.findByTestId(ProfileView.nameKey)).toHaveTextContent("Ana Ruiz");
+    expect(screen.getByTestId(ProfileView.programKey)).toHaveTextContent("Ingeniería de Sistemas");
+    expect(screen.getByTestId(ProfileView.bioKey)).toHaveTextContent("Me gusta el diseño.");
+    expect(screen.getByTestId(`${ProfileView.skillKeyPrefix}.React`)).toBeTruthy();
+    expect(await screen.findByTestId("trustIndicators.commitment.value")).toHaveTextContent("75%");
+    expect(screen.getByText("75% Confianza")).toBeTruthy();
+    expect(await screen.findByText("Quiere unirse a «Fresitas»")).toBeTruthy();
+    expect(screen.getByTestId("applicant.state")).toHaveTextContent(/Pendiente$/);
+  });
+
+  test("al final, el historial de colaboración (solo proyectos cerrados)", async () => {
+    renderScreen(ApplicantDetailScreen, containerWith(accepting()));
+    fireEvent.press(await screen.findByTestId(ApplicantDetailScreen.historyKey));
+    expect(mockNavigate).toHaveBeenCalledWith("CollaborationHistory", { userId: "u_ana", onlyPrevious: true });
   });
 
   test("aceptar agrega al miembro y va a la pantalla de resultado", async () => {
@@ -176,33 +238,39 @@ describe("ficha del aplicante (A8)", () => {
     renderScreen(ApplicantDetailScreen, containerWith(accepting({ decide })));
     fireEvent.press(await screen.findByTestId(ApplicantDetailScreen.rejectKey));
     expect(decide).not.toHaveBeenCalled();
+    expect(await screen.findByText("Ana Ruiz no podrá volver a postularse con esta solicitud.")).toBeTruthy();
     fireEvent.press(await screen.findByTestId(ApplicantDetailScreen.confirmRejectKey));
     await waitFor(() => expect(decide).toHaveBeenCalledWith({ requestId: "r1", accepted: false, reviewerId: "u_owner" }));
   });
 
-  test("si no se puede aceptar muestra el motivo y se queda en la ficha", async () => {
+  test("si no se puede aceptar muestra el motivo y se queda en el perfil", async () => {
     const ensureAcceptable = async () => {
       throw new Error("Este proyecto está cerrado y ya no recibe solicitudes.");
     };
     renderScreen(ApplicantDetailScreen, containerWith(accepting({ ensureAcceptable })));
     fireEvent.press(await screen.findByTestId(ApplicantDetailScreen.acceptKey));
     expect(await screen.findByTestId(ApplicantDetailScreen.errorKey)).toBeTruthy();
+    expect(screen.getByTestId(ProfileView.nameKey)).toBeTruthy();
     expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   test("una solicitud resuelta no ofrece aceptar ni rechazar", async () => {
     renderScreen(ApplicantDetailScreen, containerWith(accepting({ requestById: async () => joinRequest({ state: "accepted" }) })));
-    expect(await screen.findByTestId("applicant.state")).toBeTruthy();
+    expect(await screen.findByTestId("applicant.state")).toHaveTextContent(/Aceptada$/);
     expect(screen.queryByTestId(ApplicantDetailScreen.acceptKey)).toBeNull();
     expect(screen.queryByTestId(ApplicantDetailScreen.rejectKey)).toBeNull();
   });
 
-  test("abre el perfil y el historial (solo proyectos cerrados) del aplicante", async () => {
-    renderScreen(ApplicantDetailScreen, containerWith(accepting()));
-    fireEvent.press(await screen.findByTestId(ApplicantDetailScreen.profileKey));
-    expect(mockNavigate).toHaveBeenCalledWith("PersonProfile", { userId: "u_ana" });
-    fireEvent.press(screen.getByTestId(ApplicantDetailScreen.historyKey));
-    expect(mockNavigate).toHaveBeenCalledWith("CollaborationHistory", { userId: "u_ana", onlyPrevious: true });
+  test("si el perfil no carga, ofrece reintentar", async () => {
+    const getProfileOf = jest.fn().mockRejectedValueOnce(new Error("sin red")).mockResolvedValue(ANA);
+    renderScreen(ApplicantDetailScreen, containerWith(accepting(), {}, {}, { profiles: { getProfileOf } }));
+    fireEvent.press(await screen.findByTestId(ApplicantDetailScreen.retryKey));
+    expect(await screen.findByTestId(ProfileView.nameKey)).toHaveTextContent("Ana Ruiz");
+  });
+
+  test("sin historial, los indicadores lo dicen en tercera persona", async () => {
+    renderScreen(ApplicantDetailScreen, containerWith(accepting(), {}, {}, { trust: NO_TRUST }));
+    expect(await screen.findByText("Aparecen cuando colabora en un proyecto.")).toBeTruthy();
   });
 });
 
@@ -211,10 +279,10 @@ describe("resultado de la decisión (A8)", () => {
     [true, "¡Solicitud aceptada!"],
     [false, "Solicitud rechazada"],
   ])("accepted=%s dice «%s» y vuelve a la lista del proyecto", async (accepted, title) => {
-    mockParams = { requestId: "r1", accepted };
-    renderScreen(RequestDecisionScreen, containerWith({ requestById: async () => joinRequest({ projectId: "p7" }) }));
+    mockParams = { requestId: "r1", projectId: "p7", name: "Ana Ruiz", accepted };
+    renderScreen(RequestDecisionScreen, containerWith({}));
     expect(await screen.findByText(title)).toBeTruthy();
-    await waitFor(() => expect(screen.getByTestId(RequestDecisionScreen.backKey).props.accessibilityState?.disabled).toBeFalsy());
+    expect(await screen.findByTestId("decision.message")).toHaveTextContent(/^Ana Ruiz /);
     fireEvent.press(screen.getByTestId(RequestDecisionScreen.backKey));
     expect(mockNavigate).toHaveBeenCalledWith("CollaborationRequests", { projectId: "p7" });
   });

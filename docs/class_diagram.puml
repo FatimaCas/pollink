@@ -115,6 +115,25 @@ entity task {
  checklist: json
 }
 
+entity user_follow {
+* follower_id : uuid <<PK, FK user_system>>
+* followed_id : uuid <<PK, FK user_system>>
+--
+  _owner : text
+* createdAt : timestamptz
+}
+
+entity member_review {
+* _id : uuid <<PK>>
+--
+  _owner : text <<FK user_system>>
+* project_id : uuid <<FK project>> <<UNIQUE (project_id, reviewee_id)>>
+* reviewee_id : uuid <<FK user_system>>
+* body : text <<CHECK 1–500 sin blancos>>
+* createdAt : timestamptz
+* updatedAt : timestamptz
+}
+
 entity contribution  {
 * _id : uuid <<PK>>
 --
@@ -143,12 +162,21 @@ project ||--o{ project_invitation : invita
 
 project ||--o{ task
 
+project ||--o{ member_review
+user_system ||--o{ member_review : "_owner (creador)"
+user_system ||--o{ member_review : "reseñado"
+
+user_system ||--o{ user_follow : "sigue"
+user_system ||--o{ user_follow : "seguido"
+
 project_member ||--o{ contribution : "(user_id, project_id)"
 user_system ||--o{ task: "user_id"
 task ||--o{ contribution
 
 ' ───────── Notas ─────────
 note bottom of contribution
+Son los comentarios de una tarea
+  (description = el texto).
 BEFORE INSERT OR UPDATE (si es posible):
   validar que el member y la task
   sean del mismo proyecto.
@@ -172,6 +200,24 @@ Las solicitudes e invitaciones accepted son
   colabora hoy.
 Pendiente: qué pasa cuando alguien se va
 (status o left_at).
+end note
+
+note bottom of member_review
+Reseña del creador sobre el trabajo de una
+  persona del equipo; se ve en su historial.
+Quién la escribió es _owner (Roble lo pone
+  e ignora lo que mande el cliente).
+Solo con el proyecto cerrado, a quien tuvo
+  alguna estancia y nunca a uno mismo.
+Una por (project_id, reviewee_id): guardar
+  otra vez la edita (updatedAt). La tabla lo
+  garantiza (UNIQUE); la app busca antes para
+  editar en vez de chocar con la restricción.
+CHECK en la tabla: body de 1 a 500 caracteres
+  sin quedar en blanco, y _owner <> reviewee_id.
+Sin claves foráneas, como el resto.
+SQL: roble_schema/member_review.sql.
+No es pública: los invitados no la ven.
 end note
 
 note bottom of project_invitation

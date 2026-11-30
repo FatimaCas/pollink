@@ -14,7 +14,7 @@ export class JoinRequestRepositoryImpl implements JoinRequestRepository {
 
   async apply({ projectId, userId }: { projectId: string; userId: string }) {
     if (!projectId || !userId) throw new RequestsFailure("Falta el proyecto o la sesión.");
-    await this.assertOpen(projectId, "solicitudes");
+    this.assertOpen(await this.guard(() => this.source.readProject(projectId)), "solicitudes");
     // Lectura estricta: si falla, la excepción sube y no se inserta a ciegas.
     const mine = await this.read({ user_id: userId, project_id: projectId });
     if (mine.some(isPending)) throw new RequestsFailure("Ya tienes una postulación pendiente aquí.");
@@ -37,6 +37,12 @@ export class JoinRequestRepositoryImpl implements JoinRequestRepository {
     return requests.sort((a, b) => Number(isPending(b)) - Number(isPending(a)) || time(b) - time(a));
   }
 
+  async requestsOf(userId: string) {
+    if (!userId) return [];
+    const time = (r: JoinRequest) => r.createdAt?.getTime() ?? 0;
+    return (await this.read({ user_id: userId })).sort((a, b) => time(b) - time(a));
+  }
+
   async pendingCount(projectId: string) {
     return (await this.read({ project_id: projectId })).filter(isPending).length;
   }
@@ -46,20 +52,23 @@ export class JoinRequestRepositoryImpl implements JoinRequestRepository {
     return (await this.read({ _id: requestId }))[0] ?? null;
   }
 
-  async ensureAcceptable(requestId: string) {
+  async ensureAcceptable(requestId: string, reviewerId: string) {
+    if (!reviewerId) throw new RequestsFailure("Falta la sesión.");
     const request = await this.pendingRequest(requestId);
-    await this.assertOpen(request.projectId, "solicitudes");
+    const project = await this.guard(() => this.source.readProject(request.projectId));
+    // La regla del dueño va aquí, antes de que nadie agregue al miembro.
+    this.assertOwner(project, reviewerId);
+    this.assertOpen(project, "solicitudes");
     return request;
   }
 
   async decide({ requestId, accepted, reviewerId }: { requestId: string; accepted: boolean; reviewerId: string }) {
     if (!reviewerId) throw new RequestsFailure("Falta la sesión.");
     const request = await this.pendingRequest(requestId);
-    // Solo el creador resuelve. Si el proyecto no se encuentra, no se bloquea.
+    // Solo el creador resuelve (también al rechazar). Una sola lectura del proyecto.
     const project = await this.guard(() => this.source.readProject(request.projectId));
-    const owner = project?._owner ? String(project._owner) : null;
-    if (owner && owner !== reviewerId) throw new RequestsFailure("Solo el creador del proyecto resuelve las solicitudes.");
-    if (accepted) await this.assertOpen(request.projectId, "solicitudes");
+    this.assertOwner(project, reviewerId);
+    if (accepted) this.assertOpen(project, "solicitudes");
     const state: JoinRequestState = accepted ? "accepted" : "rejected";
     const updatedAt = this.clock().toISOString();
     await this.guard(() => this.source.updateRequest(requestId, { status: { state }, reviewed_by: reviewerId, updatedAt }));
@@ -84,10 +93,15 @@ export class JoinRequestRepositoryImpl implements JoinRequestRepository {
     return request;
   }
 
+  // Si el proyecto no se encuentra, no se bloquea: sigue el camino de siempre.
+  private assertOwner(project: Row | null | undefined, reviewerId: string) {
+    const owner = project?._owner ? String(project._owner) : null;
+    if (owner && owner !== reviewerId) throw new RequestsFailure("Solo el creador del proyecto resuelve las solicitudes.");
+  }
+
   // Solo bloquea si el proyecto está explícitamente cerrado: uno que no se
   // encuentra sigue el camino de siempre.
-  private async assertOpen(projectId: string, what: string) {
-    const project = await this.guard(() => this.source.readProject(projectId));
+  private assertOpen(project: Row | null | undefined, what: string) {
     if (project && String(project.status) === "closed") {
       throw new RequestsFailure(`Este proyecto está cerrado y ya no recibe ${what}.`);
     }
