@@ -1,4 +1,4 @@
-import { RobleApiHttpException, RobleApiNetworkException } from "roble-client";
+import { RobleApiAuthException, RobleApiHttpException, RobleApiNetworkException } from "roble-client";
 
 import { AuthFailure } from "@/src/features/auth/domain/AuthFailure";
 import { AuthRepositoryImpl } from "@/src/features/auth/data/repositories/AuthRepositoryImpl";
@@ -13,6 +13,23 @@ describe("AuthRepositoryImpl: errores", () => {
     const failure = await repo.logout().catch((e) => e);
     expect(failure).toBeInstanceOf(AuthFailure);
     expect(failure.message).toMatch(/conexión/);
+  });
+
+  test("cerrar sesión cuando ya no hay token cuenta como cerrada (no deja la sesión atascada)", async () => {
+    const repo = repoWith({ logout: async () => Promise.reject(new RobleApiAuthException("No hay token activo para cerrar sesión.")) });
+    await expect(repo.logout()).resolves.toBeUndefined();
+  });
+
+  test("cerrar sesión con un token que el servidor ya no acepta (401) también cuenta como cerrada", async () => {
+    const repo = repoWith({ logout: async () => Promise.reject(new RobleApiHttpException(401, "Unauthorized")) });
+    await expect(repo.logout()).resolves.toBeUndefined();
+  });
+
+  test("con el servidor caído, cerrar sesión sí falla con un mensaje legible", async () => {
+    const repo = repoWith({ logout: async () => Promise.reject(new RobleApiHttpException(503, "HTTP 503")) });
+    const failure = await repo.logout().catch((e) => e);
+    expect(failure).toBeInstanceOf(AuthFailure);
+    expect(failure.message).toMatch(/servidor tuvo un problema/);
   });
 
   test("entrar sin red dice qué pasó en vez de «entrar sin cuenta no está disponible»", async () => {
