@@ -2,8 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
-import { cleanRef, isDirectUrl } from "../../domain/fileRef";
-import { FileRepository } from "../../domain/repositories/FileRepository";
+import { cleanRef, isDirectUrl } from "@/src/core/utils/fileRef";
+
+// Lo único que `core` necesita de los archivos: pedir el enlace de descarga.
+// `FileRepository` (feature `files`) lo cumple, y `TOKENS.FileRepo` lo entrega.
+export interface FileUrlSource {
+  getDownloadUrl(ref: string): Promise<string>;
+}
 
 // Los enlaces de Roble duran «unos minutos»: se reusan mientras es seguro y se
 // piden de nuevo antes. Así una lista de tarjetas no pide un enlace por cada
@@ -17,9 +22,9 @@ interface Entry {
 }
 
 // Un caché por repositorio: la prueba y la app no se pisan.
-const caches = new WeakMap<FileRepository, Map<string, Entry>>();
+const caches = new WeakMap<FileUrlSource, Map<string, Entry>>();
 
-function cacheOf(repo: FileRepository) {
+function cacheOf(repo: FileUrlSource) {
   let cache = caches.get(repo);
   if (!cache) caches.set(repo, (cache = new Map()));
   return cache;
@@ -27,7 +32,7 @@ function cacheOf(repo: FileRepository) {
 
 // El enlace de descarga de `ref` (un `fileId`), pedido una sola vez aunque lo
 // pidan varios a la vez. `force` ignora el caché (el enlace venció).
-export function resolveFileUrl(repo: FileRepository, ref: string, now: () => number = Date.now, force = false): Promise<string> {
+export function resolveFileUrl(repo: FileUrlSource, ref: string, now: () => number = Date.now, force = false): Promise<string> {
   if (isDirectUrl(ref)) return Promise.resolve(ref);
   const cache = cacheOf(repo);
   const hit = cache.get(ref);
@@ -58,7 +63,7 @@ export function useFileUrl(ref: string | null | undefined): {
   failed: boolean;
   refresh: () => void;
 } {
-  const repo = useInject<FileRepository>(TOKENS.FileRepo);
+  const repo = useInject<FileUrlSource>(TOKENS.FileRepo);
   const clean = cleanRef(ref);
   const [state, setState] = useState<{ ref: string | null; url: string | null; failed: boolean }>({
     ref: null,

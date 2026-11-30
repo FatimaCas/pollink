@@ -3,7 +3,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { IconButton, Text, TouchableRipple, useTheme } from "react-native-paper";
 
-import { RemoteImage } from "@/src/features/files/presentation/components/RemoteImage";
+import { RemoteImage } from "@/src/core/components/RemoteImage";
 import { radius, spacing } from "@/src/theme/tokens";
 import { Project } from "../../domain/entities/Project";
 import { ProjectStatusLabel } from "./ProjectStatusLabel";
