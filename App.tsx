@@ -124,7 +124,7 @@ export function AppRoot({ container, persistNavigation = true }: { container?: C
       <DIProvider container={container}>
         <PaperProvider theme={theme}>
           <SnackbarProvider>
-            <SessionProvider>
+            <SessionProvider autoGuest>
               <NavigationContainer
                 ref={navigationRef}
                 theme={navigationTheme}

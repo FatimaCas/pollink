@@ -20,14 +20,27 @@ jest.mock("@/src/features/auth/presentation/context/SessionContext", () => ({
 }));
 
 let mockProjectId = "p_1";
+// Lo que la ruta guarda además del proyecto (la pestaña de ProjectInfo).
+let mockExtraParams: Record<string, unknown> = {};
 const mockNavigate = jest.fn();
 jest.mock("@react-navigation/native", () => {
   const actual = jest.requireActual("@react-navigation/native");
   return {
     ...actual,
-    useRoute: () => ({ params: { projectId: mockProjectId } }),
-    // La navegación real (para el header), con `navigate` espiado.
-    useNavigation: () => ({ ...actual.useNavigation(), navigate: mockNavigate }),
+    useRoute: () => ({ params: { projectId: mockProjectId, ...mockExtraParams } }),
+    // La navegación real (para el header), con `navigate` espiado. `setParams`
+    // actualiza la ruta simulada y deja que la real vuelva a pintar la pantalla.
+    useNavigation: () => {
+      const real = actual.useNavigation();
+      return {
+        ...real,
+        navigate: mockNavigate,
+        setParams: (p: Record<string, unknown>) => {
+          mockExtraParams = { ...mockExtraParams, ...p };
+          real.setParams(p);
+        },
+      };
+    },
   };
 });
 
@@ -42,7 +55,10 @@ function setup(Screen: React.ComponentType, projectId: string, userId = "u_beto"
   return data;
 }
 
-beforeEach(() => mockNavigate.mockClear());
+beforeEach(() => {
+  mockNavigate.mockClear();
+  mockExtraParams = {};
+});
 
 describe("ProjectDetailScreen", () => {
   const K = ProjectDetailScreen;
@@ -106,6 +122,15 @@ describe("ProjectInfoScreen", () => {
     expect(mockNavigate).toHaveBeenCalledWith("ProjectWorkspace", { projectId: "p_1", tab: "assignments" });
     fireEvent.press(screen.getByTestId(K.requestsKey));
     expect(mockNavigate).toHaveBeenCalledWith("CollaborationRequests", { projectId: "p_1" });
+  });
+
+  test("la pestaña vive en la ruta: abrir con tab=info la muestra y cambiar la actualiza", async () => {
+    mockExtraParams = { tab: "info" };
+    setup(ProjectInfoScreen, "p_1", "u_beto");
+    expect(await screen.findByTestId(K.readOnlyKey)).toBeTruthy();
+    fireEvent.press(screen.getByTestId(`${K.tabsKey}.progress`));
+    expect(mockExtraParams).toMatchObject({ tab: "progress" });
+    expect(await screen.findByTestId(K.percentKey)).toBeTruthy();
   });
 
   test("un miembro no ve Solicitudes ni puede editar la información", async () => {
