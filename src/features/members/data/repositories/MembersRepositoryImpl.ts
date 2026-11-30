@@ -81,10 +81,10 @@ export class MembersRepositoryImpl implements MembersRepository {
   async remove({ projectId, memberUserId, requestedBy }: { projectId: string; memberUserId: string; requestedBy: string }) {
     if (!projectId || !memberUserId || !requestedBy) throw new MembersFailure("Falta el proyecto o la sesión.");
     if (memberUserId === requestedBy) throw new MembersFailure("Para irte del proyecto usa «Salir».");
-    if (!(await this.isCreator(projectId, requestedBy))) {
-      throw new MembersFailure("Solo el creador puede quitar a alguien.");
-    }
-    if (await this.isCreator(projectId, memberUserId)) throw new MembersFailure("No se puede quitar al creador.");
+    // Una sola lectura del proyecto y de las estancias para las dos preguntas.
+    const isCreator = await this.creatorCheck(projectId);
+    if (!isCreator(requestedBy)) throw new MembersFailure("Solo el creador puede quitar a alguien.");
+    if (isCreator(memberUserId)) throw new MembersFailure("No se puede quitar al creador.");
     await this.endStay(projectId, memberUserId, "removed");
   }
 
@@ -104,9 +104,16 @@ export class MembersRepositoryImpl implements MembersRepository {
   // tiene el papel `owner`. Se miran las dos cosas: ninguna es infalible (filas
   // viejas sin papel, lecturas parciales).
   private async isCreator(projectId: string, userId: string) {
+    return (await this.creatorCheck(projectId))(userId);
+  }
+
+  // Lee el proyecto y sus estancias una vez y devuelve la pregunta «¿es el creador?»
+  // para cuantas personas haga falta.
+  private async creatorCheck(projectId: string) {
     const project = await this.guard(() => this.source.readProject(projectId));
-    if (textOrNull(project?._owner ?? project?.owner) === userId) return true;
-    return (await this.stays(projectId)).some((s) => s.userId === userId && isActive(s) && s.role === "owner");
+    const owner = textOrNull(project?._owner ?? project?.owner);
+    const stays = await this.stays(projectId);
+    return (userId: string) => owner === userId || stays.some((s) => s.userId === userId && isActive(s) && s.role === "owner");
   }
 
   // Termina las estancias activas del par (Roble no garantiza unicidad: puede

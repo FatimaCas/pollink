@@ -25,6 +25,10 @@ export class ProfileInMemoryDataSource implements ProfileDataSource {
       .map((r) => ({ ...r }));
   }
 
+  async readRowsByIds(userIds: string[]) {
+    return this.readRowsOf(userIds);
+  }
+
   async createRow(row: Row) {
     await this.data.delay();
     // Roble pone `_owner` con la persona de la sesión; aquí igual.

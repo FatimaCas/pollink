@@ -22,16 +22,58 @@ export class ProjectRepositoryImpl implements ProjectRepository {
   }
 
   async getProjects(projectIds: readonly string[]) {
-    const ids = unique(projectIds);
-    if (ids.length === 0) return [];
-    const rows = await Promise.all(ids.map((id) => this.guard(() => this.source.readProject(id))));
-    return this.withCounts(rows.filter((r): r is Row => r !== null));
+    return this.projectsByIds(projectIds);
   }
 
   async getProjectsByOwner(ownerId: string) {
+    return this.projectsOwnedBy(ownerId);
+  }
+
+  // `members`: cómo obtener la tabla `project_member` entera (se lee una sola vez
+  // por operación, y solo si hace falta), para no repetir la lectura.
+  private async projectsByIds(projectIds: readonly string[], members?: () => Promise<Row[]>) {
+    const ids = unique(projectIds);
+    if (ids.length === 0) return [];
+    const rows = await this.rowsByIds(ids);
+    return this.withCounts(rows, members);
+  }
+
+  // Una consulta para todos los ids; sin ella (no registrada, sin permiso o
+  // fallida) o con un solo id, una lectura por proyecto.
+  private async rowsByIds(ids: string[]): Promise<Row[]> {
+    const batch = ids.length > 1 ? this.source.readProjectsByIds : undefined;
+    if (batch) {
+      try {
+        const rows = await batch.call(this.source, ids);
+        // En el orden pedido, sin las que no llegaron.
+        const byId = new Map(rows.map((r) => [idOf(r), r]));
+        return ids.flatMap((id) => byId.get(id) ?? []);
+      } catch {
+        // cae al camino de una lectura por proyecto
+      }
+    }
+    const rows = await Promise.all(ids.map((id) => this.guard(() => this.source.readProject(id))));
+    return rows.filter((r): r is Row => r !== null);
+  }
+
+  // Miembros activos por proyecto desde la consulta guardada; `null` si no hay
+  // o falla (entonces se cuenta con la tabla como antes).
+  private async countsByQuery(ids: string[]): Promise<Map<string, number> | null> {
+    const batch = this.source.readMemberCounts;
+    if (!batch) return null;
+    try {
+      const counts = new Map<string, number>();
+      for (const r of await batch.call(this.source, ids)) counts.set(String(r.project_id ?? ""), toNumber(r.member_count));
+      return counts;
+    } catch {
+      return null;
+    }
+  }
+
+  private async projectsOwnedBy(ownerId: string, members?: () => Promise<Row[]>) {
     if (!ownerId) return [];
     const rows = await this.guard(() => this.source.readProjects({ _owner: ownerId }));
-    return newestFirst(await this.withCounts(rows));
+    return newestFirst(await this.withCounts(rows, members));
   }
 
   async getProjectsOfPerson(userId: string) {
@@ -88,8 +130,14 @@ export class ProjectRepositoryImpl implements ProjectRepository {
   // tiene una estancia que cumple `keep`, sin repetir.
   private async createdAndJoined(userId: string, keep: (status: string) => boolean) {
     if (!userId) return [];
+    // Contar miembros de varios proyectos lee `project_member` entera: se lee
+    // una vez (en paralelo con lo demás) y sirve a los creados y a los de
+    // colaboración. Antes eran dos lecturas de la tabla por llamada.
+    // Perezoso: con uno o ningún proyecto no se lee (basta lo filtrado).
+    let cached: Promise<Row[]> | null = null;
+    const everyone = () => (cached ??= this.guard(() => this.source.readMembers()));
     const [owned, stays] = await Promise.all([
-      this.getProjectsByOwner(userId),
+      this.projectsOwnedBy(userId, everyone),
       this.guard(() => this.source.readMembers({ user_id: userId })),
     ]);
     const ownedIds = new Set(owned.map((p) => p.id));
@@ -97,16 +145,22 @@ export class ProjectRepositoryImpl implements ProjectRepository {
       .filter((s) => keep(String(s.status ?? "")))
       .map((s) => String(s.project_id ?? ""))
       .filter((id) => id !== "" && !ownedIds.has(id));
-    return [...owned, ...newestFirst(await this.getProjects(joinedIds))];
+    return [...owned, ...newestFirst(await this.projectsByIds(joinedIds, everyone))];
   }
 
   // Convierte filas en proyectos con `memberCount`. Con un solo proyecto lee
   // solo sus miembros; con varios, la tabla una vez.
-  private async withCounts(rows: Row[]): Promise<Project[]> {
+  private async withCounts(rows: Row[], allMembers?: () => Promise<Row[]>): Promise<Project[]> {
     const valid = rows.filter((r) => idOf(r) !== "");
     if (valid.length === 0) return [];
+    if (valid.length > 1) {
+      const counts = await this.countsByQuery(valid.map(idOf));
+      if (counts) return valid.map((r) => toProject(r, counts.get(idOf(r)) ?? 0));
+    }
     const filters = valid.length === 1 ? { project_id: idOf(valid[0]) } : undefined;
-    const members = await this.guard(() => this.source.readMembers(filters));
+    // Con varios proyectos y la tabla ya leída, se reutiliza; con uno solo se lee
+    // solo lo suyo (más barato que la tabla).
+    const members = await (valid.length > 1 && allMembers ? allMembers() : this.guard(() => this.source.readMembers(filters)));
     const counts = activeCounts(members);
     return valid.map((r) => toProject(r, counts.get(idOf(r)) ?? 0));
   }
