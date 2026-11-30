@@ -70,20 +70,22 @@ export function useFileUrl(ref: string | null | undefined): {
     url: null,
     failed: false,
   });
-  const [attempt, setAttempt] = useState(0);
+  // Los refrescos piden enlace nuevo solo para el `ref` al que se pidieron.
+  const [refreshed, setRefreshed] = useState<{ ref: string | null; n: number }>({ ref: null, n: 0 });
+  const forced = refreshed.ref === clean;
 
   useEffect(() => {
     if (!clean) return;
     let cancelled = false;
-    resolveFileUrl(repo, clean, Date.now, attempt > 0)
+    resolveFileUrl(repo, clean, Date.now, forced)
       .then((url) => !cancelled && setState({ ref: clean, url, failed: false }))
       .catch(() => !cancelled && setState({ ref: clean, url: null, failed: true }));
     return () => {
       cancelled = true;
     };
-  }, [repo, clean, attempt]);
+  }, [repo, clean, forced, refreshed.n]);
 
-  const refresh = useCallback(() => setAttempt((n) => n + 1), []);
+  const refresh = useCallback(() => setRefreshed((r) => ({ ref: clean, n: r.n + 1 })), [clean]);
 
   // Un enlace de otro archivo no se muestra mientras llega el nuevo.
   const current = clean !== null && state.ref === clean;
