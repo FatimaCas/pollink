@@ -9,6 +9,7 @@ const project = (over: Partial<Project> = {}): Project => ({
   description: "Una huerta",
   jobs: [],
   skills: [],
+  imageUrl: null,
   status: "open",
   memberCount: 1,
   progress: 0,

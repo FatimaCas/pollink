@@ -41,6 +41,10 @@
       "expo-web-browser",
       "expo-font",
       "expo-image",
+      [
+        "expo-image-picker",
+        { "photosPermission": "Pollink necesita tu galería para elegir la foto del proyecto." }
+      ],
       "expo-status-bar"
     ],
     "experiments": {

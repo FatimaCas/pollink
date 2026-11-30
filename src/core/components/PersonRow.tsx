@@ -1,14 +1,13 @@
 import React from "react";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
-import { Avatar, Text, TouchableRipple, useTheme } from "react-native-paper";
+import { Text, TouchableRipple } from "react-native-paper";
 
+import { PersonAvatar } from "./PersonAvatar";
 import { spacing } from "@/src/theme/tokens";
 
 const AVATAR_SIZE = 44;
 
 // Las iniciales para el avatar: la primera letra de las dos primeras palabras.
-// Las imágenes de perfil están fuera de alcance, así que el avatar es siempre
-// de iniciales.
 export function initialsOf(name: string): string {
   const letters = name
     .trim()
@@ -24,6 +23,7 @@ export function initialsOf(name: string): string {
 // (p. ej. un `Button` «Seguir»). Si recibe `onPress`, toda la fila se toca.
 export function PersonRow({
   name,
+  photo,
   subtitle,
   subtitleLines = 1,
   action,
@@ -32,6 +32,8 @@ export function PersonRow({
   testID = "personRow",
 }: {
   name: string;
+  // `fileId` de su foto; sin ella, las iniciales.
+  photo?: string | null;
   subtitle?: string;
   subtitleLines?: number;
   action?: React.ReactNode;
@@ -39,16 +41,9 @@ export function PersonRow({
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
-  const theme = useTheme();
   const content = (
     <View style={[styles.row, style]}>
-      <Avatar.Text
-        size={AVATAR_SIZE}
-        label={initialsOf(name)}
-        color={theme.colors.onPrimary}
-        style={{ backgroundColor: theme.colors.primary }}
-        testID={`${testID}.avatar`}
-      />
+      <PersonAvatar name={name} photo={photo} size={AVATAR_SIZE} testID={`${testID}.avatar`} />
       <View style={styles.texts}>
         <Text variant="titleLarge" numberOfLines={1} testID={`${testID}.name`}>
           {name}

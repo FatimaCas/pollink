@@ -1,10 +1,11 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Avatar, Button, Icon, Text, TouchableRipple, useTheme } from "react-native-paper";
+import { Button, Icon, Text, TouchableRipple, useTheme } from "react-native-paper";
 
+import { PersonAvatar } from "@/src/core/components/PersonAvatar";
 import { ProgressTrack } from "@/src/core/components/ProgressTrack";
 import { systemClock } from "@/src/core/utils/clock";
-import { initialsOf } from "@/src/core/utils/formatters";
+import { usePeople } from "@/src/features/members/presentation/hooks/usePeopleNames";
 import { usePersonName } from "@/src/features/profile/presentation/hooks/usePersonName";
 import { radius, spacing } from "@/src/theme/tokens";
 import { checklistProgress, isDone, isOverdueAt, ProjectTask } from "../../domain/entities/ProjectTask";
@@ -38,6 +39,7 @@ export function TaskCard({
   const overdue = isOverdueAt(task, now());
   const day = task.deadline ? TaskDeadline.formatDay(task.deadline) : "";
   const assigneeName = usePersonName(task.assigneeId ?? "");
+  const { photoOf } = usePeople(task.assigneeId ? [task.assigneeId] : []);
   const mine = task.assigneeId === currentUserId;
   const shownAssignee = mine ? "ti" : assigneeName;
   const doneCount = task.subtasks.filter((s) => s.done).length;
@@ -89,13 +91,7 @@ export function TaskCard({
                 ) : null}
                 {task.assigneeId ? (
                   <View style={styles.assignee}>
-                    <Avatar.Text
-                      size={20}
-                      label={initialsOf(mine ? "Tú" : assigneeName)}
-                      color={theme.colors.onPrimary}
-                      style={{ backgroundColor: theme.colors.primary }}
-                      labelStyle={styles.avatarLabel}
-                    />
+                    <PersonAvatar name={mine ? "Tú" : assigneeName} photo={photoOf(task.assigneeId)} size={20} />
                     <Text variant="labelSmall" style={{ color: muted }} numberOfLines={1}>
                       Reservada por {shownAssignee}
                     </Text>
@@ -141,7 +137,6 @@ const styles = StyleSheet.create({
   meta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   chip: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 3 },
   assignee: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
-  avatarLabel: { fontSize: 9, lineHeight: 20 },
   footer: {
     flexDirection: "row",
     alignItems: "center",

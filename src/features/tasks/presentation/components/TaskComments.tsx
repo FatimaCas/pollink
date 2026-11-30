@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { Avatar, Button, Icon, Text, TextInput, useTheme } from "react-native-paper";
+import { Button, Icon, Text, TextInput, useTheme } from "react-native-paper";
 
-import { initialsOf } from "@/src/core/components/PersonRow";
+import { PersonAvatar } from "@/src/core/components/PersonAvatar";
 import { systemClock } from "@/src/core/utils/clock";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
 import { Formatters } from "@/src/core/utils/formatters";
@@ -80,12 +80,7 @@ export function TaskComments({ task, onInputFocus, onInputBlur }: { task: Projec
             const author = vm.authorOf(comment);
             return (
               <View key={comment.id} style={styles.comment} testID="taskComments.item">
-                <Avatar.Text
-                  size={32}
-                  label={initialsOf(author)}
-                  color={theme.colors.onPrimary}
-                  style={{ backgroundColor: theme.colors.primary }}
-                />
+                <PersonAvatar name={author} photo={vm.photoOf(comment)} size={32} />
                 <View style={[styles.bubble, { backgroundColor: theme.colors.elevation.level2, borderColor: theme.colors.outlineVariant }]}>
                   <View style={styles.header}>
                     <Text variant="labelLarge" style={[styles.bold, styles.author]} numberOfLines={1}>

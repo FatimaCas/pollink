@@ -13,4 +13,5 @@ export const TOKENS = {
   MembersRepo: Symbol("MembersRepo"), // D · members
   TaskRepo: Symbol("TaskRepo"), // D · tasks
   FollowRepo: Symbol("FollowRepo"), // follows
+  FileRepo: Symbol("FileRepo"), // files (bucket de Roble)
 } as const;

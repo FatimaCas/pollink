@@ -1,5 +1,6 @@
 import { registerAuth } from "@/src/features/auth/di";
 import { registerDiscover } from "@/src/features/discover/di";
+import { registerFiles } from "@/src/features/files/di";
 import { registerFollows } from "@/src/features/follows/di";
 import { registerInvitations } from "@/src/features/invitations/di";
 import { registerMembers } from "@/src/features/members/di";
@@ -30,5 +31,6 @@ export function createAppContainer(): Container {
   registerMembers(c, client);
   registerTasks(c, client);
   registerFollows(c, client);
+  registerFiles(c, client);
   return c;
 }

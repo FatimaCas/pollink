@@ -1,7 +1,7 @@
 import { guardRoble, Row, toStringList } from "@/src/core/roble/guard";
 import { ProfileFailure } from "../../domain/ProfileFailure";
 import { ProfileUpdate } from "../../domain/entities/ProfileUpdate";
-import { emptyProfile, UserProfile } from "../../domain/entities/UserProfile";
+import { emptyProfile, PersonCard, UserProfile } from "../../domain/entities/UserProfile";
 import { ProfileRepository } from "../../domain/repositories/ProfileRepository";
 import { ProfileDataSource } from "../datasources/ProfileDataSource";
 import { careerToJson, parseCareer } from "./careerCodec";
@@ -46,27 +46,29 @@ export class ProfileRepositoryImpl implements ProfileRepository {
       const userId = this.requireUserId();
       const own = await this.source.readRowOf(userId);
       if (!own?._id) throw new ProfileFailure("No se encontró tu perfil.");
-      const fields = {
+      const fields: Row = {
         career: careerToJson(update.career),
         description: update.bio.trim(),
         // Roble rechaza la lista nativa en jsonb: va como texto JSON.
         skills: JSON.stringify(update.skills.map((s) => s.trim()).filter(Boolean)),
       };
+      if (update.photoRef !== undefined) fields.profilePicture = update.photoRef ?? "";
       await this.source.updateRow(String(own._id), fields);
       return this.toProfile(userId, { ...own, ...fields });
     });
   }
 
-  getNamesOf(userIds: string[]) {
+  getPeopleOf(userIds: string[]) {
     return this.guard(async () => {
       const ids = [...new Set(userIds.filter(Boolean))];
       if (ids.length === 0) return {};
-      const names: Record<string, string> = {};
+      const people: Record<string, PersonCard> = {};
       for (const row of await this.source.readRowsOf(ids)) {
         const name = String(row.name ?? "").trim();
-        if (row._owner && name) names[String(row._owner)] = name;
+        const photo = String(row.profilePicture ?? "").trim() || null;
+        if (row._owner && name) people[String(row._owner)] = { name, photo };
       }
-      return names;
+      return people;
     });
   }
 
@@ -84,6 +86,7 @@ export class ProfileRepositoryImpl implements ProfileRepository {
       career: parseCareer(row.career),
       bio: String(row.description ?? ""),
       skills: toStringList(row.skills),
+      photo: String(row.profilePicture ?? "").trim() || null,
     };
   }
 

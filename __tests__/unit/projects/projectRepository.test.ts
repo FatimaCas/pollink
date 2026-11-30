@@ -32,6 +32,12 @@ function setup() {
 }
 
 describe("createProject", () => {
+  test("crea el proyecto con la foto que se le da", async () => {
+    const { repo } = setup();
+    expect((await repo.createProject({ draft: { ...draft, imageRef: "file_1" }, ownerId: "u_ana" })).imageUrl).toBe("file_1");
+    expect((await repo.createProject({ draft, ownerId: "u_ana" })).imageUrl).toBeNull();
+  });
+
   test("crea el proyecto abierto, limpio y sin miembros", async () => {
     const { repo, data } = setup();
     const created = await repo.createProject({ draft, ownerId: "u_ana" });
@@ -130,6 +136,14 @@ describe("updateBasicInfo y closeProject", () => {
     project({ _id: "p1", _owner: "u_ana", title: "Viejo", description: "x", jobs: "[]", skills: "[]" });
     const updated = await repo.updateBasicInfo({ projectId: "p1", draft });
     expect(updated).toMatchObject({ id: "p1", title: "Huerta", jobs: ["Diseño"] });
+  });
+
+  test("la foto: sin imageRef no cambia, con fileId se guarda y con null se quita", async () => {
+    const { repo, project } = setup();
+    project({ _id: "p1", _owner: "u_ana", title: "Viejo", description: "x", imageUrl: "file_1" });
+    expect((await repo.updateBasicInfo({ projectId: "p1", draft })).imageUrl).toBe("file_1");
+    expect((await repo.updateBasicInfo({ projectId: "p1", draft: { ...draft, imageRef: "file_2" } })).imageUrl).toBe("file_2");
+    expect((await repo.updateBasicInfo({ projectId: "p1", draft: { ...draft, imageRef: null } })).imageUrl).toBeNull();
   });
 
   test("un proyecto cerrado no se edita", async () => {

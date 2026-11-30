@@ -1,12 +1,13 @@
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import React, { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
-import { Avatar, Button, Icon, IconButton, Text, TouchableRipple, useTheme } from "react-native-paper";
+import { Button, Icon, IconButton, Text, TouchableRipple, useTheme } from "react-native-paper";
 
 import { ConfirmDialog, ConfirmRequest } from "@/src/core/components/ConfirmDialog";
 import { EmptyState } from "@/src/core/components/EmptyState";
+import { PersonAvatar } from "@/src/core/components/PersonAvatar";
 import { useFollowToggle } from "@/src/features/follows/presentation/hooks/useFollowToggle";
-import { Formatters, initialsOf } from "@/src/core/utils/formatters";
+import { Formatters } from "@/src/core/utils/formatters";
 import { radius, spacing } from "@/src/theme/tokens";
 import { MEMBER_ROLE_LABELS } from "../../domain/entities/MemberStay";
 import { useProjectMembersViewModel } from "../viewmodels/useProjectMembersViewModel";
@@ -128,12 +129,7 @@ export function ProjectMembersTab({ projectId }: { projectId: string }) {
               testID={testID}
             >
               <View style={styles.cardContent}>
-                <Avatar.Text
-                  size={48}
-                  label={initialsOf(name)}
-                  color={theme.colors.onPrimary}
-                  style={{ backgroundColor: theme.colors.primary }}
-                />
+                <PersonAvatar name={name} photo={vm.photoOf(item)} size={48} />
                 <View style={styles.identity}>
                   <Text variant="titleMedium" style={styles.bold} numberOfLines={1} testID={`${testID}.name`}>
                     {name}

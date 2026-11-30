@@ -1,12 +1,12 @@
 import { useNavigation } from "@react-navigation/native";
 import React, { useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
-import { Avatar, Button, Icon, Text, TouchableRipple, useTheme } from "react-native-paper";
+import { Button, Icon, Text, TouchableRipple, useTheme } from "react-native-paper";
 
 import { ConfirmDialog, ConfirmRequest } from "@/src/core/components/ConfirmDialog";
 import { EmptyState } from "@/src/core/components/EmptyState";
+import { PersonAvatar } from "@/src/core/components/PersonAvatar";
 import { ProgressTrack } from "@/src/core/components/ProgressTrack";
-import { initialsOf } from "@/src/core/utils/formatters";
 import { radius, spacing } from "@/src/theme/tokens";
 import { ProjectTask } from "../../domain/entities/ProjectTask";
 import { TaskRow } from "../components/TaskRow";
@@ -120,7 +120,7 @@ export function AssignmentsTab({ projectId }: { projectId: string }) {
                       testID={`assignments.to.${m.userId}`}
                     >
                       <View style={styles.personRow}>
-                        <PersonAvatar name={name} size={32} />
+                        <PersonAvatar name={name} photo={vm.photoOf(m.userId)} size={32} />
                         <Text variant="bodyLarge" style={styles.flex} numberOfLines={1}>
                           {name}
                         </Text>
@@ -172,7 +172,7 @@ export function AssignmentsTab({ projectId }: { projectId: string }) {
         return (
           <View key={member.userId} style={[cardStyle, styles.block]} testID={`assignments.section.${member.userId}`}>
             <View style={styles.personRow}>
-              <PersonAvatar name={name} size={40} />
+              <PersonAvatar name={name} photo={vm.photoOf(member.userId)} size={40} />
               <View style={styles.flex}>
                 <Text variant="titleMedium" style={styles.bold} numberOfLines={1} testID={`assignments.person.${member.userId}.name`}>
                   {name}
@@ -198,11 +198,6 @@ export function AssignmentsTab({ projectId }: { projectId: string }) {
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} testID="assignments.confirm" />
     </ScrollView>
   );
-}
-
-function PersonAvatar({ name, size }: { name: string; size: number }) {
-  const theme = useTheme();
-  return <Avatar.Text size={size} label={initialsOf(name)} color={theme.colors.onPrimary} style={{ backgroundColor: theme.colors.primary }} />;
 }
 
 const styles = StyleSheet.create({

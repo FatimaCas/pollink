@@ -8,6 +8,7 @@ export const ownProject = (over: Partial<Project> = {}): Project => ({
   description: "Cultivos en la terraza",
   jobs: ["Biología"],
   skills: [],
+  imageUrl: null,
   status: "open",
   memberCount: 1,
   progress: 0,

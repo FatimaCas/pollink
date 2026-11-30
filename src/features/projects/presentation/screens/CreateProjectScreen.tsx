@@ -5,6 +5,7 @@ import { Button, HelperText, Text, TextInput, useTheme } from "react-native-pape
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { spacing } from "@/src/theme/tokens";
+import { ImagePickerField } from "@/src/features/files/presentation/components/ImagePickerField";
 import { PROJECT_LIMITS } from "../../domain/entities/Project";
 import { ChipListField } from "../components/ChipListField";
 import { useCreateProjectViewModel } from "../viewmodels/useCreateProjectViewModel";
@@ -30,6 +31,14 @@ export default function CreateProjectScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
       >
+        <ImagePickerField
+          localUri={vm.photo?.uri ?? null}
+          savedRef={null}
+          onPick={vm.choosePhoto}
+          onRemove={vm.removePhoto}
+          disabled={vm.submitting}
+          testID={CreateProjectScreen.photoKey}
+        />
         <TextInput
           mode="outlined"
           label="Nombre del proyecto"
@@ -108,6 +117,7 @@ export default function CreateProjectScreen() {
   );
 }
 
+CreateProjectScreen.photoKey = "createProject.photo";
 CreateProjectScreen.titleKey = "createProject.title";
 CreateProjectScreen.descriptionKey = "createProject.description";
 CreateProjectScreen.jobsKey = "createProject.jobs";

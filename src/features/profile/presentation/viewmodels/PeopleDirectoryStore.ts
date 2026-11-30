@@ -5,7 +5,7 @@ import { ProfileRepository } from "../../domain/repositories/ProfileRepository";
 // (miembros, invitaciones, tareas), con una sola lectura por persona aunque
 // aparezca en muchas filas.
 //
-// - Los ids que faltan se piden juntos en una consulta (`getNamesOf`).
+// - Los ids que faltan se piden juntos en una consulta (`getPeopleOf`).
 // - Dos pedidos del mismo id a la vez comparten la misma lectura.
 // - Quien no tiene perfil se recuerda como «sin nombre»: no se vuelve a preguntar.
 // - Un fallo (sin red, sin permiso) NO se recuerda: se puede reintentar.
@@ -13,6 +13,7 @@ import { ProfileRepository } from "../../domain/repositories/ProfileRepository";
 //   anterior que llega tarde no escribe en la nueva.
 export class PeopleDirectoryStore implements PeopleDirectory {
   private names = new Map<string, string>();
+  private photos = new Map<string, string>();
   private withoutName = new Set<string>();
   private pending = new Map<string, Promise<void>>();
   private listeners = new Set<() => void>();
@@ -23,6 +24,10 @@ export class PeopleDirectoryStore implements PeopleDirectory {
 
   nameOf(userId: string): string | null {
     return this.names.get(userId) ?? null;
+  }
+
+  photoOf(userId: string): string | null {
+    return this.photos.get(userId) ?? null;
   }
 
   async preload(userIds: string[]): Promise<void> {
@@ -43,6 +48,7 @@ export class PeopleDirectoryStore implements PeopleDirectory {
   clear() {
     this.epoch += 1;
     this.names.clear();
+    this.photos.clear();
     this.withoutName.clear();
     this.pending.clear();
     this.notify();
@@ -66,11 +72,13 @@ export class PeopleDirectoryStore implements PeopleDirectory {
     const epoch = this.epoch;
     const reading = (async () => {
       try {
-        const found = await this.profiles.getNamesOf(ids);
+        const found = await this.profiles.getPeopleOf(ids);
         if (epoch !== this.epoch) return;
         for (const id of ids) {
-          if (found[id]) this.names.set(id, found[id]);
-          else this.withoutName.add(id);
+          if (found[id]) {
+            this.names.set(id, found[id].name);
+            if (found[id].photo) this.photos.set(id, found[id].photo);
+          } else this.withoutName.add(id);
         }
         this.notify();
       } catch {

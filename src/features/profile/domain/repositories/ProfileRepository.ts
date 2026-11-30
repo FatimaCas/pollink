@@ -1,5 +1,5 @@
 import { ProfileUpdate } from "../entities/ProfileUpdate";
-import { UserProfile } from "../entities/UserProfile";
+import { PersonCard, UserProfile } from "../entities/UserProfile";
 
 // Contrato del perfil. La UI depende de esto, nunca de Roble.
 export interface ProfileRepository {
@@ -16,7 +16,7 @@ export interface ProfileRepository {
   // Actualiza carrera, bio y habilidades del propio perfil.
   updateMyProfile(update: ProfileUpdate): Promise<UserProfile>;
 
-  // Nombres de varias personas con una sola consulta. Quien no tiene fila no
-  // aparece en el resultado. Lo usa `PeopleDirectory`.
-  getNamesOf(userIds: string[]): Promise<Record<string, string>>;
+  // Nombre y foto de varias personas con una sola consulta. Quien no tiene
+  // fila ni nombre no aparece en el resultado. Lo usa `PeopleDirectory`.
+  getPeopleOf(userIds: string[]): Promise<Record<string, PersonCard>>;
 }

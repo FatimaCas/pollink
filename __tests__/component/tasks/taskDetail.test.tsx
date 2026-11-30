@@ -56,7 +56,7 @@ const task = (over: Partial<ProjectTask> = {}): ProjectTask => ({
 
 function setup(repo: Partial<TaskRepository>, owner = "u9") {
   const c = new Container();
-  c.register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getNamesOf: async () => ({}) }, "ProfileRepo"));
+  c.register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getPeopleOf: async () => ({}) }, "ProfileRepo"));
   c.register(TOKENS.TaskRepo, fake<TaskRepository>({ getComments: async () => [], ...repo }, "TaskRepo"));
   c.register(
     TOKENS.MembersRepo,

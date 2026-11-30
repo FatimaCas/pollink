@@ -1,9 +1,9 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Avatar, Icon, Text, TouchableRipple, useTheme } from "react-native-paper";
+import { Icon, Text, TouchableRipple, useTheme } from "react-native-paper";
 
 import { HexagonGauge } from "@/src/core/components/HexagonGauge";
-import { initialsOf } from "@/src/core/utils/formatters";
+import { PersonAvatar } from "@/src/core/components/PersonAvatar";
 import { academicInfo } from "@/src/features/profile/domain/entities/UserProfile";
 import { radius, spacing } from "@/src/theme/tokens";
 import { appliedWhen, isPending, JoinRequest } from "../../domain/entities/JoinRequest";
@@ -48,12 +48,7 @@ export function RequestCard({
     >
       <View style={styles.content}>
         <View style={styles.header}>
-          <Avatar.Text
-            size={48}
-            label={name ? initialsOf(name) : "…"}
-            color={theme.colors.onPrimary}
-            style={{ backgroundColor: theme.colors.primary }}
-          />
+          <PersonAvatar name={name ?? "…"} photo={profile?.photo} size={48} />
           <View style={styles.identity}>
             {name ? (
               <Text variant="titleMedium" style={styles.bold} numberOfLines={1} testID={`${testID}.name`}>
