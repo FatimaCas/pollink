@@ -11,6 +11,7 @@ import { isOwner } from "@/src/features/members/domain/entities/ProjectMember";
 import { isDone, isOverdueAt, ProjectTask } from "../../domain/entities/ProjectTask";
 import { Subtask } from "../../domain/entities/Subtask";
 import { TaskDeadline } from "../../domain/entities/TaskDeadline";
+import { usePersonName } from "@/src/features/profile/presentation/hooks/usePersonName";
 import { TaskRepository } from "../../domain/repositories/TaskRepository";
 
 // Estado y acciones de una tarea: descripción y checklist (un borrador que se
@@ -72,6 +73,9 @@ export function useTaskDetailViewModel(projectId: string, taskId: string) {
     (description !== task.description ||
       subtasks.length !== task.subtasks.length ||
       subtasks.some((s, i) => s.title !== task.subtasks[i].title || s.done !== task.subtasks[i].done));
+  // «ti», el nombre de quien la reservó, o `null` si nadie.
+  const assigneeName = usePersonName(task?.assigneeId ?? "");
+  const assignee = task?.assigneeId ? (task.assigneeId === currentUser()?.userId ? "ti" : assigneeName) : null;
   const overdue = task !== null && isOverdueAt(task, systemClock());
 
   const addSubtask = (title: string) => {
@@ -150,6 +154,7 @@ export function useTaskDetailViewModel(projectId: string, taskId: string) {
     canEditDeadline,
     dirty,
     overdue,
+    assignee,
     setDescription,
     addSubtask,
     toggleSubtask,
