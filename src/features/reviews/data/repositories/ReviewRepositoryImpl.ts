@@ -23,7 +23,8 @@ export class ReviewRepositoryImpl implements ReviewRepository {
   async reviewsForProject(projectId: string) {
     if (!projectId) return [];
     const reviews = (await this.rows({ project_id: projectId })).map(toReview).filter(isValid);
-    // Si quedara más de una por persona (Roble no impide duplicados), vale la última.
+    // La tabla impide duplicados (UNIQUE); si aun así llegara más de una (filas
+    // de antes de la restricción, el modo local), vale la última.
     const latest = new Map<string, MemberReview>();
     for (const review of newestFirst(reviews)) if (!latest.has(review.revieweeId)) latest.set(review.revieweeId, review);
     return [...latest.values()];

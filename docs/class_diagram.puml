@@ -126,10 +126,10 @@ entity user_follow {
 entity member_review {
 * _id : uuid <<PK>>
 --
-* _owner : text <<FK user_system>>
-* project_id : uuid <<FK project>>
+  _owner : text <<FK user_system>>
+* project_id : uuid <<FK project>> <<UNIQUE (project_id, reviewee_id)>>
 * reviewee_id : uuid <<FK user_system>>
-* body : text
+* body : text <<CHECK 1–500 sin blancos>>
 * createdAt : timestamptz
 * updatedAt : timestamptz
 }
@@ -210,8 +210,13 @@ Quién la escribió es _owner (Roble lo pone
 Solo con el proyecto cerrado, a quien tuvo
   alguna estancia y nunca a uno mismo.
 Una por (project_id, reviewee_id): guardar
-  otra vez la edita (updatedAt). ROBLE no
-  garantiza unicidad: la app busca antes.
+  otra vez la edita (updatedAt). La tabla lo
+  garantiza (UNIQUE); la app busca antes para
+  editar en vez de chocar con la restricción.
+CHECK en la tabla: body de 1 a 500 caracteres
+  sin quedar en blanco, y _owner <> reviewee_id.
+Sin claves foráneas, como el resto.
+SQL: roble_schema/member_review.sql.
 No es pública: los invitados no la ven.
 end note
 

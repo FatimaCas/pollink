@@ -5,8 +5,8 @@ import { MemberReview, ReviewableMember } from "../entities/MemberReview";
 // Reglas (las valida `saveReview`, no la pantalla):
 // - Solo reseña el creador del proyecto, y solo con el proyecto cerrado.
 // - A quien tuvo alguna estancia en el proyecto, aunque ya no esté; nunca a sí mismo.
-// - Una reseña por persona y proyecto: guardar otra vez la edita. Roble no
-//   garantiza unicidad, así que se busca antes de crear.
+// - Una reseña por persona y proyecto: guardar otra vez la edita. La tabla lo
+//   garantiza (UNIQUE), y se busca antes de crear para editar en vez de chocar.
 export interface ReviewRepository {
   // Las reseñas que recibió `userId`, en todos sus proyectos. Para el historial.
   reviewsOf(userId: string): Promise<MemberReview[]>;
