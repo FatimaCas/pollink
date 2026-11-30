@@ -70,7 +70,7 @@ export function TaskBoardTab({ projectId }: { projectId: string }) {
           data={board.byStatus[column]}
           keyExtractor={(task) => task.id}
           contentContainerStyle={[styles.list, { paddingBottom: 96 + insets.bottom }]}
-          refreshing={false}
+          refreshing={board.refreshing}
           onRefresh={board.reload}
           ListHeaderComponent={
             <View style={styles.header}>
