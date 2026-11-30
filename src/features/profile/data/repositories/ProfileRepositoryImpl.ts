@@ -1,7 +1,7 @@
 import { guardRoble, Row, toStringList } from "@/src/core/roble/guard";
 import { ProfileFailure } from "../../domain/ProfileFailure";
 import { ProfileUpdate } from "../../domain/entities/ProfileUpdate";
-import { emptyProfile, UserProfile } from "../../domain/entities/UserProfile";
+import { emptyProfile, PersonCard, UserProfile } from "../../domain/entities/UserProfile";
 import { ProfileRepository } from "../../domain/repositories/ProfileRepository";
 import { ProfileDataSource } from "../datasources/ProfileDataSource";
 import { careerToJson, parseCareer } from "./careerCodec";
@@ -58,16 +58,17 @@ export class ProfileRepositoryImpl implements ProfileRepository {
     });
   }
 
-  getNamesOf(userIds: string[]) {
+  getPeopleOf(userIds: string[]) {
     return this.guard(async () => {
       const ids = [...new Set(userIds.filter(Boolean))];
       if (ids.length === 0) return {};
-      const names: Record<string, string> = {};
+      const people: Record<string, PersonCard> = {};
       for (const row of await this.source.readRowsOf(ids)) {
         const name = String(row.name ?? "").trim();
-        if (row._owner && name) names[String(row._owner)] = name;
+        const photo = String(row.profilePicture ?? "").trim() || null;
+        if (row._owner && name) people[String(row._owner)] = { name, photo };
       }
-      return names;
+      return people;
     });
   }
 

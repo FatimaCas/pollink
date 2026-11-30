@@ -46,7 +46,7 @@ describe("PersonProfileScreen", () => {
   function setup({ getProfileOf = async () => profile({ userId: "u9", name: "Mateo Ríos" }), projects = [ownProject({ id: "a", title: "Huerta" })] as ReturnType<typeof ownProject>[], follows = {} as Partial<FollowRepository>, members = {} as Partial<MembersRepository>, tasks = {} as Partial<TaskRepository> } = {}) {
     const c = new Container()
       .register(TOKENS.FollowRepo, fake<FollowRepository>({ followingIds: async () => [], followersCount: async () => 3, ...follows }, "FollowRepo"))
-      .register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getProfileOf, getNamesOf: async () => ({}) }, "ProfileRepo"))
+      .register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getProfileOf, getPeopleOf: async () => ({}) }, "ProfileRepo"))
       .register(TOKENS.MembersRepo, fake<MembersRepository>({ activeMembers: async () => [], ...members }, "MembersRepo"))
       .register(TOKENS.TaskRepo, fake<TaskRepository>(tasks, "TaskRepo"))
       .register(TOKENS.ProjectRepo, fake<ProjectRepository>({ getProjectsOfPerson: async () => projects }, "ProjectRepo"))

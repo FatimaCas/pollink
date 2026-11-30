@@ -6,7 +6,7 @@ import { messageOf } from "@/src/core/utils/formatters";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
 import { isOwner, ProjectMember } from "@/src/features/members/domain/entities/ProjectMember";
 import { MembersRepository } from "@/src/features/members/domain/repositories/MembersRepository";
-import { usePeopleNames } from "@/src/features/members/presentation/hooks/usePeopleNames";
+import { usePeople } from "@/src/features/members/presentation/hooks/usePeopleNames";
 import { ProjectTask } from "../../domain/entities/ProjectTask";
 import { TaskRepository } from "../../domain/repositories/TaskRepository";
 
@@ -50,7 +50,7 @@ export function useAssignmentsViewModel(projectId: string) {
     };
   }, [membersRepo, tasksRepo, projectId, version]);
 
-  const nameFor = usePeopleNames(members.map((m) => m.userId));
+  const { nameOf: nameFor, photoOf } = usePeople(members.map((m) => m.userId));
   const nameOf = (id: string) => (id === userId ? "Tú" : (nameFor(id) ?? "Otra persona"));
 
   const me = members.find((m) => m.userId === userId);
@@ -86,5 +86,5 @@ export function useAssignmentsViewModel(projectId: string) {
     }
   };
 
-  return { loading, error, reload, userId, nameOf, canAssign, sections, mine, pending, members, assign };
+  return { loading, error, reload, userId, nameOf, photoOf, canAssign, sections, mine, pending, members, assign };
 }

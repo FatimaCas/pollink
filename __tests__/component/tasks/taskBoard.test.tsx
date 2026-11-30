@@ -52,7 +52,7 @@ const task = (over: Partial<ProjectTask>): ProjectTask => ({
 
 function setup(repo: Partial<TaskRepository>) {
   const c = new Container();
-  c.register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getNamesOf: async () => ({}) }, "ProfileRepo"));
+  c.register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getPeopleOf: async () => ({}) }, "ProfileRepo"));
   c.register(TOKENS.TaskRepo, fake<TaskRepository>(repo, "TaskRepo"));
   return renderScreen(() => <TaskBoardTab projectId="p1" />, c);
 }

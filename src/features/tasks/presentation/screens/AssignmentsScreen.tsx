@@ -88,6 +88,7 @@ export function AssignmentsTab({ projectId }: { projectId: string }) {
                 <PersonRow
                   key={m.userId}
                   name={vm.nameOf(m.userId)}
+                  photo={vm.photoOf(m.userId)}
                   testID={`assignments.to.${m.userId}`}
                   onPress={() => confirmAssign(picking, m.userId)}
                 />
@@ -107,7 +108,7 @@ export function AssignmentsTab({ projectId }: { projectId: string }) {
 
       {vm.sections.map(({ member, doing, done }) => (
         <View key={member.userId} style={styles.block} testID={`assignments.section.${member.userId}`}>
-          <PersonRow name={vm.nameOf(member.userId)} testID={`assignments.person.${member.userId}`} />
+          <PersonRow name={vm.nameOf(member.userId)} photo={vm.photoOf(member.userId)} testID={`assignments.person.${member.userId}`} />
           <Text variant="labelLarge">En curso</Text>
           {taskList(doing, "Nada en curso.", `doing.${member.userId}`)}
           <Text variant="labelLarge">Terminadas</Text>

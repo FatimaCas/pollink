@@ -16,6 +16,9 @@ export type UserProfile = {
   photo: string | null;
 };
 
+// Lo mínimo para pintar a una persona en una lista: nombre y foto (o null).
+export type PersonCard = { name: string; photo: string | null };
+
 // "Programa - Institución", o lo que haya de los dos.
 export function academicInfo(profile: UserProfile): string {
   const { program, institution } = profile.career;

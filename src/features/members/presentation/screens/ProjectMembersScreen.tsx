@@ -110,6 +110,7 @@ export function ProjectMembersTab({ projectId }: { projectId: string }) {
             <PersonRow
               testID={`members.row.${item.userId}`}
               name={vm.nameOf(item)}
+              photo={vm.photoOf(item)}
               subtitleLines={2}
               subtitle={[vm.careerOf(item), MEMBER_ROLE_LABELS[item.role], since].filter(Boolean).join(" · ")}
               action={

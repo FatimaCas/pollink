@@ -1,18 +1,20 @@
+import { PersonCard } from "@/src/features/profile/domain/entities/UserProfile";
 import { ProfileRepository } from "@/src/features/profile/domain/repositories/ProfileRepository";
 import { PeopleDirectoryStore } from "@/src/features/profile/presentation/viewmodels/PeopleDirectoryStore";
 import { fake } from "../../support/fake";
 
+const PHOTOS: Record<string, string> = { ana: "f-ana" };
 const NAMES: Record<string, string> = { ana: "Ana Torres", beto: "Beto Ramírez" };
 
-function setup(getNamesOf?: (ids: string[]) => Promise<Record<string, string>>) {
+function setup(getPeopleOf?: (ids: string[]) => Promise<Record<string, PersonCard>>) {
   const asked: string[][] = [];
   const repo = fake<ProfileRepository>(
     {
-      getNamesOf:
-        getNamesOf ??
+      getPeopleOf:
+        getPeopleOf ??
         (async (ids) => {
           asked.push(ids);
-          return Object.fromEntries(ids.filter((id) => NAMES[id]).map((id) => [id, NAMES[id]]));
+          return Object.fromEntries(ids.filter((id) => NAMES[id]).map((id) => [id, { name: NAMES[id], photo: PHOTOS[id] ?? null }]));
         }),
     },
     "ProfileRepo",
@@ -26,6 +28,8 @@ test("pide los ids que faltan juntos, en una sola consulta", async () => {
   expect(asked).toEqual([["ana", "beto"]]);
   expect(store.nameOf("ana")).toBe("Ana Torres");
   expect(store.nameOf("beto")).toBe("Beto Ramírez");
+  expect(store.photoOf("ana")).toBe("f-ana");
+  expect(store.photoOf("beto")).toBeNull();
 });
 
 test("lee una vez por persona aunque se pida muchas veces a la vez", async () => {
@@ -54,7 +58,7 @@ test("un fallo no se recuerda: se puede reintentar", async () => {
   let fail = true;
   const { store } = setup(async (ids) => {
     if (fail) throw new Error("sin red");
-    return { [ids[0]]: "Ana Torres" };
+    return { [ids[0]]: { name: "Ana Torres", photo: null } };
   });
   await store.preload(["ana"]);
   expect(store.nameOf("ana")).toBeNull();
@@ -71,11 +75,11 @@ test("clear olvida todo", async () => {
 });
 
 test("una lectura de la sesión anterior no escribe en la nueva", async () => {
-  let release: (v: Record<string, string>) => void = () => {};
+  let release: (v: Record<string, PersonCard>) => void = () => {};
   const { store } = setup(() => new Promise((resolve) => (release = resolve)));
   const slow = store.preload(["ana"]);
   store.clear();
-  release({ ana: "Ana Torres" });
+  release({ ana: { name: "Ana Torres", photo: null } });
   await slow;
   expect(store.nameOf("ana")).toBeNull();
 });

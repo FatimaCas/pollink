@@ -6,9 +6,9 @@ import { Image } from "expo-image";
 import { initialsOf } from "@/src/core/utils/formatters";
 import { RemoteImage } from "@/src/features/files/presentation/components/RemoteImage";
 
-// El avatar de una persona: su foto (`photo` = `fileId` guardado, o `localUri`
+// El avatar de una persona (iniciales sin foto): su foto (`photo` = `fileId` guardado, o `localUri`
 // si acaba de elegirla y aún no se sube) o, sin foto, sus iniciales.
-export function ProfileAvatar({
+export function PersonAvatar({
   name,
   photo,
   localUri,

@@ -46,7 +46,7 @@ function setup(
   c.register(TOKENS.TaskRepo, fake<TaskRepository>(tasks, "TaskRepo"));
   c.register(TOKENS.MembersRepo, fake<MembersRepository>(repo, "MembersRepo"));
   c.register(TOKENS.FollowRepo, fake<FollowRepository>({ followingIds: async () => [], ...follows }, "FollowRepo"));
-  c.register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getNamesOf: async () => names, ...(getProfileOf && { getProfileOf }) }, "ProfileRepo"));
+  c.register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getPeopleOf: async () => Object.fromEntries(Object.entries(names).map(([id, name]) => [id, { name, photo: null }])), ...(getProfileOf && { getProfileOf }) }, "ProfileRepo"));
   return renderScreen(() => <ProjectMembersTab projectId="p1" />, c);
 }
 
