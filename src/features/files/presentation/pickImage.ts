@@ -4,7 +4,7 @@ import { ImageToUpload } from "../domain/repositories/FileRepository";
 
 // Abre la galería y devuelve la imagen elegida, o `null` si se cancela. No pide
 // permisos: el selector del sistema da acceso solo a lo que la persona escoge.
-export async function pickImage(folder: string, aspect: [number, number] = [16, 9]): Promise<ImageToUpload | null> {
+export async function pickImage(folder: string, aspect: [number, number] = [4, 3]): Promise<ImageToUpload | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     allowsEditing: true,

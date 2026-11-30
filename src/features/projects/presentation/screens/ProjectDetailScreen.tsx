@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   loading: { marginTop: spacing.xl },
   content: { padding: spacing.gutter, gap: spacing.xl },
-  photo: { aspectRatio: 16 / 9, borderRadius: radius.md, overflow: "hidden" },
+  photo: { aspectRatio: 4 / 3, borderRadius: radius.md, overflow: "hidden" },
   hero: { borderRadius: radius.md * 2, padding: spacing.lg, gap: spacing.sm },
   bold: { fontWeight: "700" },
   soft: { opacity: 0.7 },

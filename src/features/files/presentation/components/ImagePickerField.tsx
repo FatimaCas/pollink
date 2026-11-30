@@ -64,7 +64,7 @@ export function ImagePickerField({
 
 const styles = StyleSheet.create({
   root: { gap: spacing.sm },
-  box: { aspectRatio: 16 / 9, borderRadius: radius.md, overflow: "hidden" },
+  box: { aspectRatio: 4 / 3, borderRadius: radius.md, overflow: "hidden" },
   fill: { flex: 1 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
   remove: { alignSelf: "flex-start" },
