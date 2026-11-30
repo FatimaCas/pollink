@@ -36,7 +36,8 @@ export default function ProjectInfoScreen() {
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<RootStackParamList, "ProjectInfo">>();
   const vm = useProjectInfoViewModel(params.projectId);
-  const [tab, setTab] = useState<Tab>("progress");
+  const tab: Tab = params.tab ?? "progress";
+  const setTab = (next: Tab) => navigation.setParams({ tab: next });
   const [confirmingClose, setConfirmingClose] = useState(false);
   const { reload, project, canClose } = vm;
   const title = project?.title ?? "";

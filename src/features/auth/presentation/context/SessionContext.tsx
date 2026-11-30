@@ -57,7 +57,12 @@ const SessionContext = createContext<SessionViewModel | undefined>(undefined);
 
 // Quién está dentro. Vive toda la vida de la app: el catálogo es público, así
 // que la sesión es un dato transversal y no el dueño de una pantalla.
-export function SessionProvider({ children }: { children: React.ReactNode }) {
+//
+// `autoGuest`: el catálogo exige una sesión, aunque sea anónima (la consulta
+// `proyectos_filtrados` responde 401 sin ella). Con esto, quien abre la app sin
+// sesión guardada, o cierra la suya, entra como invitado y ve proyectos de una
+// vez. Si el proyecto no admite invitados no pasa nada: queda sin sesión.
+export function SessionProvider({ children, autoGuest = false }: { children: React.ReactNode; autoGuest?: boolean }) {
   const auth = useInject<AuthRepository>(TOKENS.AuthRepo);
   const snackbar = useSnackbar();
 
@@ -81,7 +86,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     auth
       .restoreSession()
       .catch(() => null)
-      .then((restored) => {
+      .then(async (restored) => {
+        if (!restored && autoGuest) restored = await auth.signInAnonymously().catch(() => null);
         if (!active) return;
         // Si alguien entró mientras se recuperaba la sesión, gana lo nuevo.
         if (!userRef.current) setUser(restored);
@@ -100,7 +106,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       active = false;
       stop();
     };
-  }, [auth, setUser, snackbar]);
+  }, [auth, autoGuest, setUser, snackbar]);
 
   const fail = useCallback((message: string) => {
     lastCodeRef.current = null;
@@ -178,7 +184,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     await auth.logout();
     setUser(null);
     setGuestNameState(null);
-  }, [auth, setUser]);
+    if (autoGuest) setUser(await auth.signInAnonymously().catch(() => null));
+  }, [auth, autoGuest, setUser]);
 
   const ensureLoggedIn = useCallback(() => {
     const u = userRef.current;

@@ -43,7 +43,8 @@ export type RootStackParamList = {
 
   // C · projects e invitations
   ProjectDetail: { projectId: string };
-  ProjectInfo: { projectId: string };
+  // `tab` vive en la ruta para que la navegación guardada lo restaure al recargar.
+  ProjectInfo: { projectId: string; tab?: "progress" | "info" };
   CreateProject: undefined;
   Invitations: undefined;
 
