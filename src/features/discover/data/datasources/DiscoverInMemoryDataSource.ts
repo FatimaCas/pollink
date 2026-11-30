@@ -1,12 +1,12 @@
 import { DummyData } from "@/src/core/data/dummyData";
-import { Row, toStringList } from "@/src/core/roble/guard";
+import { Row } from "@/src/core/roble/guard";
 import { TABLES } from "@/src/core/roble/tables";
-import { normalizeLabel } from "@/src/core/utils/normalizeLabel";
 import { DiscoverDataSource } from "./DiscoverDataSource";
+import { filterOptions, searchProjects } from "./discoverFilter";
 
 // El feed en memoria: las mismas filas que devolvería Roble, con el filtro
-// hecho en JS (en Roble lo hace el SQL de `proyectos_filtrados` y
-// `buscar_proyectos`).
+// hecho en JS por `discoverFilter` (en Roble lo hace el SQL de las consultas
+// guardadas).
 export class DiscoverInMemoryDataSource implements DiscoverDataSource {
   constructor(private readonly data: DummyData) {}
 
@@ -14,49 +14,14 @@ export class DiscoverInMemoryDataSource implements DiscoverDataSource {
     return this.querySearch({ ...params, text: "" });
   }
 
-  async querySearch({ text, careers, skills, onlyOpen, limit, offset }: Parameters<DiscoverDataSource["querySearch"]>[0]) {
+  async querySearch(params: Parameters<DiscoverDataSource["querySearch"]>[0]) {
     await this.data.delay();
-    const matching = this.projects()
-      .filter((p) => !text || normalizeLabel(`${p.title ?? ""} ${p.description ?? ""}`).includes(text))
-      .filter((p) => !onlyOpen || p.status === "open")
-      .filter((p) => careers.length === 0 || toStringList(p.jobs).some((j) => careers.includes(normalizeLabel(j))))
-      .filter((p) => skills.length === 0 || toStringList(p.skills).some((s) => skills.includes(normalizeLabel(s))))
-      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    return matching
-      .slice(offset, offset + limit)
-      .map((p) => ({ ...p, member_count: this.memberCount(p._id), total: matching.length }));
+    return searchProjects(this.projects(), this.data.table(TABLES.projectMember), params);
   }
 
-  async queryFilterOptions({ careers, onlyOpen }: Parameters<DiscoverDataSource["queryFilterOptions"]>[0]) {
+  async queryFilterOptions(params: Parameters<DiscoverDataSource["queryFilterOptions"]>[0]) {
     await this.data.delay();
-    const base = this.projects().filter((p) => !onlyOpen || p.status === "open");
-    const rows: Row[] = [];
-    const collect = (kind: "career" | "skill", projects: Row[], pick: (p: Row) => string[]) => {
-      const variants = new Map<string, Map<string, number>>();
-      const counted = new Map<string, number>();
-      for (const p of projects) {
-        const keys = new Set<string>();
-        for (const label of pick(p)) {
-          const key = normalizeLabel(label);
-          if (!key) continue;
-          const labels = variants.get(key) ?? new Map<string, number>();
-          labels.set(label, (labels.get(label) ?? 0) + 1);
-          variants.set(key, labels);
-          keys.add(key);
-        }
-        for (const key of keys) counted.set(key, (counted.get(key) ?? 0) + 1);
-      }
-      for (const [key, labels] of variants) {
-        // La variante más frecuente; en empate, la primera alfabéticamente.
-        const [label] = [...labels].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-        rows.push({ kind, key, label, project_count: counted.get(key) });
-      }
-    };
-    collect("career", base, (p) => toStringList(p.jobs));
-    const withCareer =
-      careers.length > 0 ? base.filter((p) => toStringList(p.jobs).some((j) => careers.includes(normalizeLabel(j)))) : base;
-    collect("skill", withCareer, (p) => toStringList(p.skills));
-    return rows;
+    return filterOptions(this.projects(), params);
   }
 
   async readProject(projectId: string) {
@@ -87,11 +52,5 @@ export class DiscoverInMemoryDataSource implements DiscoverDataSource {
 
   private projects() {
     return this.data.table(TABLES.project);
-  }
-
-  private memberCount(projectId: string) {
-    return this.data
-      .table(TABLES.projectMember)
-      .filter((m) => m.project_id === projectId && m.status === "active").length;
   }
 }
