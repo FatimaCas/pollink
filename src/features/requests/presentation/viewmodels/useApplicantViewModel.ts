@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
@@ -31,6 +31,8 @@ export function useApplicantViewModel(requestId: string) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // `busy` llega con el render siguiente: un segundo toque antes de eso pasaría.
+  const deciding = useRef(false);
   const [version, setVersion] = useState(0);
 
   const reload = useCallback(() => {
@@ -78,12 +80,13 @@ export function useApplicantViewModel(requestId: string) {
   const decide = useCallback(
     async (accepted: boolean) => {
       const me = session.currentUser();
-      if (!request || !me || !isPending(request)) return false;
+      if (!request || !me || !isPending(request) || deciding.current) return false;
+      deciding.current = true;
       setBusy(true);
       setError(null);
       try {
         if (accepted) {
-          await requests.ensureAcceptable(request.id);
+          await requests.ensureAcceptable(request.id, me.userId);
           // Idempotente: si lo que sigue falla y se reintenta, no duplica al miembro.
           await members.addMember({ projectId: request.projectId, userId: request.userId });
         }
@@ -104,6 +107,7 @@ export function useApplicantViewModel(requestId: string) {
         setError(messageOf(e));
         return false;
       } finally {
+        deciding.current = false;
         setBusy(false);
       }
     },

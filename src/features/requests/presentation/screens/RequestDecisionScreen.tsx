@@ -22,7 +22,7 @@ export default function RequestDecisionScreen() {
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       <View style={[styles.badge, { backgroundColor: accepted ? theme.colors.primary : theme.colors.surfaceVariant }]}>
-        <MaterialCommunityIcons name={accepted ? "check" : "close"} size={56} color={theme.colors.onPrimary} />
+        <MaterialCommunityIcons name={accepted ? "check" : "close"} size={56} color={accepted ? theme.colors.onPrimary : theme.colors.onSurfaceVariant} />
       </View>
       <Text variant="headlineMedium" style={styles.center} testID="decision.title">
         {accepted ? "¡Solicitud aceptada!" : "Solicitud rechazada"}
