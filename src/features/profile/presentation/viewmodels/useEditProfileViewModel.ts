@@ -4,6 +4,9 @@ import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
 import { messageOf } from "@/src/core/utils/formatters";
+import { FileRepository, ImageToUpload } from "@/src/features/files/domain/repositories/FileRepository";
+import { isDirectUrl } from "@/src/features/files/domain/fileRef";
+import { pickImage } from "@/src/features/files/presentation/pickImage";
 import { cleanLabels } from "@/src/features/projects/domain/entities/Project";
 import { ProfileRepository } from "../../domain/repositories/ProfileRepository";
 
@@ -11,6 +14,7 @@ import { ProfileRepository } from "../../domain/repositories/ProfileRepository";
 // Carga el perfil una vez para llenar el formulario y no lo vuelve a pisar.
 export function useEditProfileViewModel() {
   const repo = useInject<ProfileRepository>(TOKENS.ProfileRepo);
+  const files = useInject<FileRepository>(TOKENS.FileRepo);
   const show = useSnackbar();
 
   const [loading, setLoading] = useState(true);
@@ -19,6 +23,9 @@ export function useEditProfileViewModel() {
   const [institution, setInstitution] = useState("");
   const [bio, setBio] = useState("");
   const [skills, setSkills] = useState<string[]>([]);
+  const [savedPhoto, setSavedPhoto] = useState<string | null>(null);
+  const [newPhoto, setNewPhoto] = useState<ImageToUpload | null>(null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -34,6 +41,7 @@ export function useEditProfileViewModel() {
         setInstitution(mine.career.institution);
         setBio(mine.bio);
         setSkills(mine.skills);
+        setSavedPhoto(mine.photo);
         setLoadError(null);
       } catch (e) {
         if (!cancelled) setLoadError(messageOf(e));
@@ -63,16 +71,40 @@ export function useEditProfileViewModel() {
 
   const removeSkill = (index: number) => setSkills((s) => s.filter((_, i) => i !== index));
 
+  const choosePhoto = async () => {
+    try {
+      const picked = await pickImage("avatars", [1, 1]);
+      if (!picked) return;
+      setNewPhoto(picked);
+      setPhotoRemoved(false);
+    } catch (e) {
+      show(`No se pudo abrir la galería. ${messageOf(e)}`, { error: true });
+    }
+  };
+  const removePhoto = () => {
+    setNewPhoto(null);
+    setPhotoRemoved(savedPhoto !== null);
+  };
+
   // Guarda. Devuelve true si quedó guardado (la pantalla vuelve atrás).
   const save = async (): Promise<boolean> => {
     if (saving || loading || loadError) return false;
     setError(null);
     setSaving(true);
+    let uploaded: string | undefined;
     try {
-      await repo.updateMyProfile({ career: { program, institution }, bio, skills });
+      // Sube la foto nueva antes de guardar; si guardar falla, se borra. La
+      // anterior se borra ya guardado (best effort).
+      if (newPhoto) uploaded = await files.uploadImage(newPhoto);
+      const photoRef = uploaded ?? (photoRemoved ? null : undefined);
+      await repo.updateMyProfile({ career: { program, institution }, bio, skills, photoRef });
+      if (photoRef !== undefined && savedPhoto && !isDirectUrl(savedPhoto)) {
+        await files.remove(savedPhoto).catch(() => undefined);
+      }
       show("Perfil actualizado");
       return true;
     } catch (e) {
+      if (uploaded) await files.remove(uploaded).catch(() => undefined);
       setError(messageOf(e));
       return false;
     } finally {
@@ -81,7 +113,10 @@ export function useEditProfileViewModel() {
   };
 
   // Nada escrito: guardar sería lo mismo que omitir (el onboarding lo usa).
-  const isEmpty = [program, institution, bio].every((t) => t.trim() === "") && skills.length === 0;
+  const isEmpty = [program, institution, bio].every((t) => t.trim() === "") && skills.length === 0 && !newPhoto;
+
+  // Lo que se ve en el avatar: la foto elegida o la guardada (salvo que se quite).
+  const shownPhoto = photoRemoved ? null : savedPhoto;
 
   return {
     loading,
@@ -97,6 +132,10 @@ export function useEditProfileViewModel() {
     skills,
     addSkill,
     removeSkill,
+    photoUri: newPhoto?.uri ?? null,
+    shownPhoto,
+    choosePhoto,
+    removePhoto,
     error,
     saving,
     save,

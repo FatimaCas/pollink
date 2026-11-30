@@ -1,12 +1,12 @@
 import { useNavigation } from "@react-navigation/native";
 import React from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
-import { Avatar, Button, Text, useTheme } from "react-native-paper";
+import { Button, Text, TouchableRipple, useTheme } from "react-native-paper";
 
 import { EmptyState } from "@/src/core/components/EmptyState";
-import { initialsOf } from "@/src/core/utils/formatters";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
 import { spacing } from "@/src/theme/tokens";
+import { ProfileAvatar } from "../components/ProfileAvatar";
 import { ProfileFormFields } from "../components/ProfileFormFields";
 import { useEditProfileViewModel } from "../viewmodels/useEditProfileViewModel";
 
@@ -46,7 +46,17 @@ export default function EditProfileScreen() {
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
-          <Avatar.Text size={96} label={initialsOf(displayName)} color={theme.colors.onPrimary} style={{ backgroundColor: theme.colors.primary }} />
+          <TouchableRipple
+            onPress={vm.choosePhoto}
+            disabled={vm.saving}
+            borderless
+            style={styles.avatar}
+            accessibilityRole="button"
+            accessibilityLabel={vm.photoUri || vm.shownPhoto ? "Cambiar foto" : "Elegir foto"}
+            testID={EditProfileScreen.photoKey}
+          >
+            <ProfileAvatar name={displayName} photo={vm.shownPhoto} localUri={vm.photoUri} />
+          </TouchableRipple>
           <View style={styles.identity}>
             <Text variant="headlineSmall" style={styles.name} testID={EditProfileScreen.nameKey}>
               {displayName}
@@ -54,6 +64,14 @@ export default function EditProfileScreen() {
             <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
               Cuéntale al resto de la gente quién eres.
             </Text>
+            <Button compact onPress={vm.choosePhoto} disabled={vm.saving} style={styles.photoButton}>
+              {vm.photoUri || vm.shownPhoto ? "Cambiar foto" : "Elegir foto"}
+            </Button>
+            {vm.photoUri || vm.shownPhoto ? (
+              <Button compact onPress={vm.removePhoto} disabled={vm.saving} style={styles.photoButton} testID={`${EditProfileScreen.photoKey}.remove`}>
+                Quitar foto
+              </Button>
+            ) : null}
           </View>
         </View>
         <ProfileFormFields vm={vm} idPrefix="editProfile" />
@@ -74,6 +92,7 @@ EditProfileScreen.bioKey = "editProfile.bio";
 EditProfileScreen.skillsKey = "editProfile.skills";
 EditProfileScreen.errorKey = "editProfile.error";
 EditProfileScreen.saveKey = "editProfile.save";
+EditProfileScreen.photoKey = "editProfile.photo";
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
@@ -81,5 +100,7 @@ const styles = StyleSheet.create({
   hero: { flexDirection: "row", alignItems: "center", gap: spacing.lg, marginBottom: spacing.md },
   identity: { flex: 1, gap: spacing.xs },
   name: { fontWeight: "700" },
+  avatar: { borderRadius: 48 },
+  photoButton: { alignSelf: "flex-start" },
   cta: { height: 48 },
 });

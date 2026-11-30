@@ -1,10 +1,10 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Avatar, Chip, Text, useTheme } from "react-native-paper";
+import { Chip, Text, useTheme } from "react-native-paper";
 
-import { initialsOf } from "@/src/core/utils/formatters";
 import { spacing } from "@/src/theme/tokens";
+import { ProfileAvatar } from "./ProfileAvatar";
 import { UserProfile } from "../../domain/entities/UserProfile";
 
 // El perfil de una persona, tal como lo dibuja el Figma: foto (iniciales) con
@@ -40,12 +40,7 @@ export function ProfileView({
   return (
     <View style={styles.root} testID="profileView">
       <View style={styles.header}>
-        <Avatar.Text
-          size={96}
-          label={initialsOf(shownName)}
-          color={theme.colors.onPrimary}
-          style={{ backgroundColor: theme.colors.primary }}
-        />
+        <ProfileAvatar name={shownName} photo={profile.photo} />
         <View style={styles.identity}>
           <Text variant="headlineSmall" style={styles.name} testID={ProfileView.nameKey}>
             {shownName}
