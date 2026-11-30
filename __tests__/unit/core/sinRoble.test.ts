@@ -28,8 +28,8 @@ function testFiles(dir: string): string[] {
 
 test("ninguna prueba usa el servidor de Roble", () => {
   const files = testFiles(path.join(__dirname, "../.."))
-    // Este archivo nombra lo prohibido para poder buscarlo.
-    .filter((f) => !f.endsWith("sinRoble.test.ts"));
+    // Estos archivos nombran lo prohibido para poder buscarlo.
+    .filter((f) => !f.endsWith("sinRoble.test.ts") && !f.endsWith("arquitectura.test.ts"));
 
   const violations = files.flatMap((file) => {
     const source = fs.readFileSync(file, "utf8");
