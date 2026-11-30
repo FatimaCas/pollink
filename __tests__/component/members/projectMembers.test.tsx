@@ -1,4 +1,3 @@
-import { Alert } from "react-native";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 
@@ -56,20 +55,22 @@ beforeEach(() => {
   mockGoBack.mockClear();
 });
 
-// Pulsa el botón de confirmación del Alert abierto.
-async function confirmAlert(label: string) {
-  const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)![2] as { text: string; onPress?: () => void }[];
-  await act(async () => {
-    await buttons.find((b) => b.text === label)!.onPress!();
-  });
+// Confirma en el diálogo abierto y espera a que la acción termine.
+async function confirmDialog() {
+  fireEvent.press(await screen.findByTestId("members.confirm.confirm"));
+  await act(async () => {});
 }
 
 test("lista a los miembros con papel y fecha, y marca «Tú»", async () => {
   setup({ activeMembers: async () => members });
   expect(await screen.findByText("2 miembros")).toBeTruthy();
   expect(screen.getByTestId("members.row.u1.name").props.children).toBe("Otra persona");
-  expect(screen.getByTestId("members.row.u1.subtitle").props.children).toMatch(/^Creador · desde 1 oct 2026$/);
+  expect(screen.getByTestId("members.row.u1.role")).toHaveTextContent(/Creador$/);
+  expect(screen.getByTestId("members.row.u1.since")).toHaveTextContent("desde 1 oct 2026");
+  expect(screen.getByTestId("members.row.u2.role")).toHaveTextContent(/Colaborador$/);
   expect(screen.getByTestId("members.row.u2.name").props.children).toBe("Tú");
+  // La cabecera resume los papeles.
+  expect(screen.getByText("1 creador · 1 colaborador")).toBeTruthy();
 });
 
 test("muestra el nombre de los demás cuando llega del directorio", async () => {
@@ -78,15 +79,14 @@ test("muestra el nombre de los demás cuando llega del directorio", async () => 
   expect(screen.getByTestId("members.row.u2.name").props.children).toBe("Tú");
 });
 
-test("pone la carrera en el subtítulo y, si el perfil falla, deja la fila como estaba", async () => {
+test("pone la carrera bajo el nombre y, si el perfil falla, deja la fila sin ella", async () => {
   setup({ activeMembers: async () => members }, {}, {}, async (userId) => {
     if (userId === "u1") return profile({ userId, career: { program: "Ingeniería Acústica", institution: "Uninorte" } });
     throw new Error("sin red");
   });
-  await waitFor(() =>
-    expect(screen.getByTestId("members.row.u1.subtitle").props.children).toBe("Ingeniería Acústica · Creador · desde 1 oct 2026"),
-  );
-  expect(screen.getByTestId("members.row.u2.subtitle").props.children).toBe("Colaborador · desde 2 oct 2026");
+  await waitFor(() => expect(screen.getByTestId("members.row.u1.career")).toHaveTextContent("Ingeniería Acústica"));
+  expect(screen.queryByTestId("members.row.u2.career")).toBeNull();
+  expect(screen.getByTestId("members.row.u2.since")).toHaveTextContent("desde 2 oct 2026");
 });
 
 test("un invitado ve la lista de miembros, sin «Salir» ni «Quitar»", async () => {
@@ -149,8 +149,6 @@ test("sin miembros muestra el vacío", async () => {
 });
 
 describe("salir y quitar (D3)", () => {
-  beforeEach(() => jest.spyOn(Alert, "alert").mockImplementation(() => {}));
-  afterEach(() => jest.restoreAllMocks());
 
   test("un colaborador puede salir, no quitar; sale, libera sus tareas y vuelve atrás", async () => {
     const leave = jest.fn().mockResolvedValue(undefined);
@@ -158,7 +156,8 @@ describe("salir y quitar (D3)", () => {
     setup({ activeMembers: async () => members, leave }, { releaseUnfinishedTasks: release });
     fireEvent.press(await screen.findByTestId("members.leave"));
     expect(screen.queryByTestId("members.remove.u1")).toBeNull();
-    await confirmAlert("Salir");
+    expect(screen.getByText("Tus tareas sin terminar quedarán libres. Las terminadas se conservan a tu nombre.")).toBeTruthy();
+    await confirmDialog();
     expect(leave).toHaveBeenCalledWith({ projectId: "p1", userId: "u2" });
     expect(release).toHaveBeenCalledWith({ projectId: "p1", userId: "u2" });
     expect(mockGoBack).toHaveBeenCalled();
@@ -171,8 +170,10 @@ describe("salir y quitar (D3)", () => {
       { releaseUnfinishedTasks: release },
     );
     fireEvent.press(await screen.findByTestId("members.leave"));
-    await confirmAlert("Salir");
-    expect((Alert.alert as jest.Mock).mock.calls.at(-1)![0]).toBe("No se pudo");
+    await confirmDialog();
+    // El motivo se queda en el diálogo, que sigue abierto para reintentar.
+    expect(await screen.findByTestId("members.confirm.error")).toHaveTextContent("sin red");
+    expect(screen.getByTestId("members.confirm.confirm")).toHaveTextContent("Reintentar");
     expect(release).not.toHaveBeenCalled();
     expect(mockGoBack).not.toHaveBeenCalled();
   });
@@ -189,10 +190,20 @@ describe("salir y quitar (D3)", () => {
     expect(screen.queryByTestId("members.leave")).toBeNull();
     expect(screen.queryByTestId("members.remove.u2")).toBeNull();
     fireEvent.press(screen.getByTestId("members.remove.u3"));
-    await confirmAlert("Quitar");
+    await confirmDialog();
     expect(remove).toHaveBeenCalledWith({ projectId: "p1", memberUserId: "u3", requestedBy: "u2" });
     expect(release).toHaveBeenCalledWith({ projectId: "p1", userId: "u3" });
     await waitFor(() => expect(screen.getByText("1 miembro")).toBeTruthy());
+  });
+
+  test("cancelar el diálogo no hace nada", async () => {
+    const leave = jest.fn();
+    setup({ activeMembers: async () => members, leave });
+    fireEvent.press(await screen.findByTestId("members.leave"));
+    fireEvent.press(await screen.findByTestId("members.confirm.cancel"));
+    await act(async () => {});
+    expect(leave).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
   });
 
   test("un colaborador no ve «Quitar» en nadie", async () => {

@@ -40,7 +40,6 @@ export type RootStackParamList = {
   PersonProfile: { userId: string; projectId?: string };
   // `onlyPrevious`: solo proyectos cerrados (desde la ficha de un aplicante).
   CollaborationHistory: { userId: string; onlyPrevious?: boolean };
-  TrustIndicators: { userId: string };
 
   // C · projects e invitations
   ProjectDetail: { projectId: string };

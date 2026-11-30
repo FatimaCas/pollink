@@ -9,23 +9,9 @@ import { NO_TRUST, TrustMetrics } from "@/src/features/trust/domain/entities/Tru
 import { TrustRepository } from "@/src/features/trust/domain/repositories/TrustRepository";
 import { TrustIndicators } from "@/src/features/trust/presentation/components/TrustIndicators";
 import { TrustPill } from "@/src/features/trust/presentation/components/TrustPill";
+import { TrustSection } from "@/src/features/trust/presentation/components/TrustSection";
 import { useTrustMetrics } from "@/src/features/trust/presentation/hooks/useTrustMetrics";
-import TrustIndicatorsScreen from "@/src/features/trust/presentation/screens/TrustIndicatorsScreen";
 import { fake } from "../../support/fake";
-import { renderScreen } from "../../support/renderScreen";
-
-let mockParams: { userId: string } = { userId: "u2" };
-jest.mock("@/src/features/auth/presentation/context/SessionContext", () => ({
-  ...jest.requireActual("@/src/features/auth/presentation/context/SessionContext"),
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  useSession: () => require("../../support/sessionMock").fakeSession(),
-  SessionProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
-jest.mock("@react-navigation/native", () => ({
-  ...jest.requireActual("@react-navigation/native"),
-  useRoute: () => ({ params: mockParams }),
-  useNavigation: () => ({ navigate: jest.fn(), addListener: () => () => {}, setOptions: () => {} }),
-}));
 
 const FULL: TrustMetrics = { commitment: 80, onTime: 90, fulfillment: 70, completedProjects: 80, hasHistory: true };
 
@@ -66,6 +52,20 @@ describe("TrustIndicators", () => {
     wrap(<TrustIndicators metrics={FULL} />);
     expect(screen.queryByText("De las tareas que tomó, cuántas terminó.")).toBeNull();
   });
+
+  test("«¿Cómo se calculan?» despliega y oculta las explicaciones", () => {
+    wrap(<TrustIndicators metrics={FULL} />);
+    fireEvent.press(screen.getByTestId("trustIndicators.toggle"));
+    expect(screen.getByText("De las tareas que tomó, cuántas terminó.")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("trustIndicators.toggle"));
+    expect(screen.queryByText("De las tareas que tomó, cuántas terminó.")).toBeNull();
+  });
+
+  test("cada celda anuncia su indicador y su valor", () => {
+    wrap(<TrustIndicators metrics={{ ...FULL, onTime: null }} />);
+    expect(screen.getByLabelText("Cumplimiento: 70 %")).toBeTruthy();
+    expect(screen.getByLabelText("Entrega a tiempo: Sin datos aún")).toBeTruthy();
+  });
 });
 
 describe("useTrustMetrics", () => {
@@ -104,64 +104,56 @@ describe("useTrustMetrics", () => {
 });
 
 describe("TrustPill", () => {
-  const wrap = (c: Container, ui: React.ReactElement) => render(<DIProvider container={c}><PaperProvider>{ui}</PaperProvider></DIProvider>);
+  const wrap = (ui: React.ReactElement) => render(<PaperProvider>{ui}</PaperProvider>);
 
-  test("muestra el índice general como «NN% Confianza»", async () => {
-    wrap(containerWith(async () => FULL), <TrustPill userId="u2" />);
-    expect(await screen.findByText("80% Confianza")).toBeTruthy();
+  test("muestra el índice general como «NN% Confianza»", () => {
+    wrap(<TrustPill score={80} />);
+    expect(screen.getByText("80% Confianza")).toBeTruthy();
   });
 
-  test("sin datos o mientras carga muestra «—»", async () => {
-    wrap(containerWith(async () => NO_TRUST), <TrustPill userId="u2" />);
+  test("sin datos muestra «—»", () => {
+    wrap(<TrustPill score={null} />);
     expect(screen.getByText("— Confianza")).toBeTruthy();
-    await act(async () => {});
-    expect(screen.getByText("— Confianza")).toBeTruthy();
-  });
-
-  test("con onPress es un botón", async () => {
-    const onPress = jest.fn();
-    wrap(containerWith(async () => FULL), <TrustPill userId="u2" onPress={onPress} />);
-    fireEvent.press(await screen.findByTestId("trustPill"));
-    expect(onPress).toHaveBeenCalled();
   });
 });
 
-describe("TrustIndicatorsScreen", () => {
-  beforeEach(() => {
-    mockParams = { userId: "u2" };
+describe("TrustSection", () => {
+  const wrap = (props: Partial<React.ComponentProps<typeof TrustSection>> = {}) =>
+    render(
+      <PaperProvider>
+        <TrustSection metrics={FULL} loading={false} error={null} onRetry={() => {}} own {...props} />
+      </PaperProvider>,
+    );
+
+  test("con historial muestra los indicadores", () => {
+    wrap();
+    expect(screen.getByText("Confianza")).toBeTruthy();
+    expect(screen.getByTestId("trustIndicators.commitment.value")).toHaveTextContent("80%");
   });
 
-  test("con historial muestra los indicadores con sus explicaciones", async () => {
-    renderScreen(TrustIndicatorsScreen, containerWith(async () => FULL));
-    expect(await screen.findByTestId("trustIndicators.commitment.value")).toHaveTextContent("80%");
-    expect(screen.getByText("De los proyectos en que participó, cuántos llegaron al 100 %.")).toBeTruthy();
+  test("mientras carga por primera vez muestra el indicador de carga", () => {
+    wrap({ metrics: null, loading: true });
+    expect(screen.getByTestId(TrustSection.loadingKey)).toBeTruthy();
+    expect(screen.queryByTestId("trustIndicators")).toBeNull();
   });
 
-  test("sin historial lo dice con la persona gramatical de quien mira", async () => {
-    renderScreen(TrustIndicatorsScreen, containerWith(async () => NO_TRUST));
-    expect(await screen.findByText("Todavía no hay indicadores")).toBeTruthy();
+  test("sin historial lo dice con la persona gramatical de quien mira", () => {
+    wrap({ metrics: NO_TRUST });
+    expect(screen.getByText("Todavía no hay indicadores")).toBeTruthy();
     expect(screen.getByText("Aparecen cuando colabores en un proyecto.")).toBeTruthy();
   });
 
-  test("en el de otra persona usa la tercera persona", async () => {
-    mockParams = { userId: "u9" };
-    renderScreen(TrustIndicatorsScreen, containerWith(async () => NO_TRUST));
-    expect(await screen.findByText("Aparecen cuando colabora en un proyecto.")).toBeTruthy();
+  test("en el de otra persona usa la tercera persona", () => {
+    wrap({ metrics: NO_TRUST, own: false });
+    expect(screen.getByText("Aparecen cuando colabora en un proyecto.")).toBeTruthy();
   });
 
-  test("si falla no muestra números y ofrece reintentar", async () => {
-    let fail = true;
-    renderScreen(
-      TrustIndicatorsScreen,
-      containerWith(async () => {
-        if (fail) throw new Error("No pudimos calcular los indicadores.");
-        return FULL;
-      }),
-    );
-    expect(await screen.findByTestId(TrustIndicatorsScreen.errorKey)).toBeTruthy();
+  test("si falla no muestra números y ofrece reintentar", () => {
+    const onRetry = jest.fn();
+    wrap({ metrics: null, error: "No pudimos calcular los indicadores.", onRetry });
+    expect(screen.getByTestId(TrustSection.errorKey)).toBeTruthy();
     expect(screen.queryByTestId("trustIndicators")).toBeNull();
-    fail = false;
-    fireEvent.press(screen.getByTestId(TrustIndicatorsScreen.retryKey));
-    expect(await screen.findByTestId("trustIndicators.commitment.value")).toBeTruthy();
+    fireEvent.press(screen.getByTestId(TrustSection.retryKey));
+    expect(onRetry).toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import React from "react";
 
 import { Container } from "@/src/core/di/container";
@@ -8,7 +8,6 @@ import { FollowRepository } from "@/src/features/follows/domain/repositories/Fol
 import { MembersRepository } from "@/src/features/members/domain/repositories/MembersRepository";
 import { RemoveMemberAction } from "@/src/features/members/presentation/components/RemoveMemberAction";
 import { TaskRepository } from "@/src/features/tasks/domain/repositories/TaskRepository";
-import { Alert } from "react-native";
 import { ProfileRepository } from "@/src/features/profile/domain/repositories/ProfileRepository";
 import { ProfileView } from "@/src/features/profile/presentation/components/ProfileView";
 import CollaborationHistoryScreen from "@/src/features/profile/presentation/screens/CollaborationHistoryScreen";
@@ -110,23 +109,24 @@ describe("PersonProfileScreen", () => {
     setup();
     await screen.findByTestId(ProfileView.nameKey);
     expect(screen.queryByTestId(PersonProfileScreen.trustKey)).toBeNull();
+    expect(screen.queryByTestId("trustSection")).toBeNull();
   });
 
-  test("desde un proyecto muestra la confianza y abre su detalle", async () => {
+  test("desde un proyecto muestra la confianza en el mismo perfil", async () => {
     mockParams = { userId: "u9", projectId: "p1" };
     setup();
-    fireEvent.press(await screen.findByTestId(PersonProfileScreen.trustKey));
-    expect(mockNavigate).toHaveBeenCalledWith("TrustIndicators", { userId: "u9" });
+    expect(await screen.findByTestId(PersonProfileScreen.trustKey)).toBeTruthy();
+    expect(await screen.findByTestId("trustSection")).toBeTruthy();
+    expect(screen.getByText("Aparecen cuando colabora en un proyecto.")).toBeTruthy();
+    fireEvent.press(screen.getByTestId(PersonProfileScreen.trustKey));
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   describe("quitar del proyecto", () => {
-    beforeEach(() => jest.spyOn(Alert, "alert").mockImplementation(() => {}));
     const at = (userId: string, role: "owner" | "collaborator") => ({ userId, role, joinedAt: new Date(2026, 9, 1) });
-    const confirmAlert = async (label: string) => {
-      const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)![2] as { text: string; onPress?: () => void }[];
-      await act(async () => {
-        await buttons.find((b) => b.text === label)!.onPress!();
-      });
+    const confirmDialog = async () => {
+      fireEvent.press(await screen.findByTestId(`${RemoveMemberAction.key}.confirm.confirm`));
+      await act(async () => {});
     };
 
     test("el creador quita al miembro, se liberan sus tareas y vuelve atrás", async () => {
@@ -135,7 +135,7 @@ describe("PersonProfileScreen", () => {
       const release = jest.fn().mockResolvedValue(0);
       setup({ members: { activeMembers: async () => [at("u2", "owner"), at("u9", "collaborator")], remove }, tasks: { releaseUnfinishedTasks: release } });
       fireEvent.press(await screen.findByTestId(RemoveMemberAction.key));
-      await confirmAlert("Quitar");
+      await confirmDialog();
       expect(remove).toHaveBeenCalledWith({ projectId: "p1", memberUserId: "u9", requestedBy: "u2" });
       expect(release).toHaveBeenCalledWith({ projectId: "p1", userId: "u9" });
       expect(mockGoBack).toHaveBeenCalled();
@@ -145,8 +145,8 @@ describe("PersonProfileScreen", () => {
       mockParams = { userId: "u9", projectId: "p1" };
       setup({ members: { activeMembers: async () => [at("u2", "owner"), at("u9", "collaborator")], remove: jest.fn().mockRejectedValue(new Error("sin red")) } });
       fireEvent.press(await screen.findByTestId(RemoveMemberAction.key));
-      await confirmAlert("Quitar");
-      expect((Alert.alert as jest.Mock).mock.calls.at(-1)![0]).toBe("No se pudo");
+      await confirmDialog();
+      expect(await screen.findByTestId(`${RemoveMemberAction.key}.confirm.error`)).toHaveTextContent("sin red");
       expect(mockGoBack).not.toHaveBeenCalled();
     });
 
@@ -180,42 +180,86 @@ describe("PersonProfileScreen", () => {
 });
 
 describe("CollaborationHistoryScreen", () => {
-  const projects = [
-    ownProject({ id: "a", title: "Huerta", status: "open" }),
-    ownProject({ id: "b", title: "Radio", status: "closed" }),
+  // u9 creó «Mío» (abierto) y «Viejo» (cerrado); colabora en «Huerta»; salió
+  // de «Radio» (sigue abierto) y estuvo en «Feria» hasta que cerró.
+  const all = [
+    ownProject({ id: "mio", title: "Mío", ownerId: "u9", status: "open" }),
+    ownProject({ id: "viejo", title: "Viejo", ownerId: "u9", status: "closed" }),
+    ownProject({ id: "huerta", title: "Huerta", ownerId: "u1", status: "open" }),
+    ownProject({ id: "radio", title: "Radio", ownerId: "u1", status: "open" }),
+    ownProject({ id: "feria", title: "Feria", ownerId: "u1", status: "closed" }),
   ];
-  const setup = (getProjectsParticipatedBy: ProjectRepository["getProjectsParticipatedBy"] = async () => projects) =>
-    renderScreen(CollaborationHistoryScreen, new Container().register(TOKENS.ProjectRepo, fake<ProjectRepository>({ getProjectsParticipatedBy }, "ProjectRepo")));
+  const activeNow = all.filter((p) => ["mio", "viejo", "huerta", "feria"].includes(p.id));
+  const setup = (
+    getProjectsParticipatedBy: ProjectRepository["getProjectsParticipatedBy"] = async () => all,
+    getProjectsOfPerson: ProjectRepository["getProjectsOfPerson"] = async () => activeNow,
+  ) =>
+    renderScreen(
+      CollaborationHistoryScreen,
+      new Container()
+        .register(TOKENS.ProjectRepo, fake<ProjectRepository>({ getProjectsParticipatedBy, getProjectsOfPerson }, "ProjectRepo"))
+        .register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getPeopleOf: async () => ({ u9: { name: "Beto Ruiz", photo: null } }) }, "ProfileRepo")),
+    );
+  const inSection = (key: string, id: string) => within(screen.getByTestId(`history.section.${key}`)).queryByTestId(`history.${id}`);
 
-  test("lista todos los proyectos en que participó y abre su ficha", async () => {
+  test("reparte los proyectos en las tres secciones de Imker", async () => {
     setup();
-    expect(await screen.findByTestId("history.a")).toBeTruthy();
-    expect(screen.getByTestId("history.b")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("history.b"));
-    expect(mockNavigate).toHaveBeenCalledWith("ProjectInfo", { projectId: "b" });
+    expect(await screen.findByTestId("history.mio")).toBeTruthy();
+    expect(inSection("collaborating", "huerta")).toBeTruthy();
+    expect(inSection("created", "mio")).toBeTruthy();
+    expect(inSection("previous", "viejo")).toBeTruthy();
+    expect(inSection("previous", "feria")).toBeTruthy();
+    // Los cerrados salen de «Creados» y «Colaborando».
+    expect(inSection("created", "viejo")).toBeNull();
+    expect(screen.getByTestId("history.section.previous.count")).toHaveTextContent("3");
+    expect(screen.getByTestId(CollaborationHistoryScreen.totalKey)).toHaveTextContent("5 proyectos");
+    expect(await screen.findByText("Beto Ruiz")).toBeTruthy();
   });
 
-  test("con onlyPrevious solo los cerrados", async () => {
+  test("un proyecto abierto del que salió va a «anteriores» con la marca «Salió»", async () => {
+    setup();
+    await screen.findByTestId("history.mio");
+    expect(inSection("previous", "radio")).toBeTruthy();
+    expect(inSection("collaborating", "radio")).toBeNull();
+    expect(screen.getByTestId("history.radio.note")).toHaveTextContent("Salió");
+    expect(screen.getByTestId("history.viejo.note")).toHaveTextContent("Creador");
+    expect(screen.queryByTestId("history.feria.note")).toBeNull();
+  });
+
+  test("abre la ficha del proyecto al tocarlo", async () => {
+    setup();
+    fireEvent.press(await screen.findByTestId("history.huerta"));
+    expect(mockNavigate).toHaveBeenCalledWith("ProjectInfo", { projectId: "huerta" });
+  });
+
+  test("con onlyPrevious solo muestra «Proyectos anteriores»", async () => {
     mockParams = { userId: "u9", onlyPrevious: true };
     setup();
-    expect(await screen.findByTestId("history.b")).toBeTruthy();
-    expect(screen.queryByTestId("history.a")).toBeNull();
+    expect(await screen.findByTestId("history.viejo")).toBeTruthy();
+    expect(screen.queryByTestId("history.section.collaborating")).toBeNull();
+    expect(screen.queryByTestId("history.section.created")).toBeNull();
+    expect(screen.queryByTestId("history.mio")).toBeNull();
+    expect(screen.queryByTestId("history.huerta")).toBeNull();
+    expect(screen.getByTestId(CollaborationHistoryScreen.totalKey)).toHaveTextContent("3 proyectos");
   });
 
-  test("sin historial lo dice", async () => {
-    setup(async () => []);
+  test("cada sección vacía lo dice", async () => {
+    setup(async () => [], async () => []);
     expect(await screen.findByText("Sin historial todavía")).toBeTruthy();
+    expect(screen.getByText("No colabora en ningún proyecto ahora.")).toBeTruthy();
+    expect(screen.getByText("No ha creado proyectos abiertos.")).toBeTruthy();
+    expect(screen.getByText("Aquí aparecerán los proyectos que ya cerraron.")).toBeTruthy();
   });
 
   test("si falla ofrece reintentar", async () => {
     let fail = true;
     setup(async () => {
       if (fail) throw new Error("Sin conexión.");
-      return projects;
+      return all;
     });
     expect(await screen.findByText("Sin conexión.")).toBeTruthy();
     fail = false;
     fireEvent.press(screen.getByTestId(CollaborationHistoryScreen.retryKey));
-    expect(await screen.findByTestId("history.a")).toBeTruthy();
+    expect(await screen.findByTestId("history.mio")).toBeTruthy();
   });
 });

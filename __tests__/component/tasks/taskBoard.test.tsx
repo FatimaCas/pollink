@@ -148,3 +148,21 @@ test("cancelar descarta lo escrito", async () => {
   fireEvent.press(screen.getByTestId("taskBoard.new"));
   expect(screen.getByTestId("newTask.title").props.value).toBe("");
 });
+
+test("arriba resume el avance y cada ficha cuenta sus tareas", async () => {
+  setup({
+    getTasks: async () => [task({ id: "a" }), task({ id: "b", status: "doing", assigneeId: "u1" }), task({ id: "c", status: "done" }), task({ id: "d", status: "done" })],
+  });
+  expect(await screen.findByText("50 % completado")).toBeTruthy();
+  expect(screen.getByText("4 tareas · 2 terminadas")).toBeTruthy();
+  expect(screen.getByLabelText("Pendientes: 1")).toBeTruthy();
+  expect(screen.getByLabelText("En progreso: 1")).toBeTruthy();
+  expect(screen.getByLabelText("Terminadas: 2")).toBeTruthy();
+});
+
+test("una columna vacía lo dice con su propio mensaje", async () => {
+  setup({ getTasks: async () => [task({ id: "a" })] });
+  await screen.findByTestId("taskCard.a");
+  fireEvent.press(screen.getByTestId("taskBoard.tabs.doing"));
+  expect(screen.getByText("No hay tareas en progreso")).toBeTruthy();
+});

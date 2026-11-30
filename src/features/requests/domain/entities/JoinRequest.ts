@@ -1,3 +1,5 @@
+import { Formatters } from "@/src/core/utils/formatters";
+
 // Una solicitud para unirse a un proyecto (`project_join_request`).
 // Estados: pending → accepted | rejected | cancelled. Una sola `pending` por
 // persona y proyecto. `cancelled` lo escribe el sistema (p. ej. al aceptar otra
@@ -24,3 +26,10 @@ export const JOIN_REQUEST_STATE_LABELS: Record<JoinRequestState, string> = {
   rejected: "Rechazada",
   cancelled: "Cancelada",
 };
+
+// «Solicitó hace 3 d» / «Solicitó el 9 nov 2026»; `null` sin fecha.
+export function appliedWhen(request: JoinRequest, now: Date = new Date()): string | null {
+  if (!request.createdAt) return null;
+  const when = Formatters.relative(request.createdAt, now);
+  return when.startsWith("hace") || when === "ahora" ? `Solicitó ${when}` : `Solicitó el ${when}`;
+}

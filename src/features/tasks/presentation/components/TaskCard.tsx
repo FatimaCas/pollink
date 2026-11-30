@@ -1,18 +1,22 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, ProgressBar, Surface, Text, TouchableRipple, useTheme } from "react-native-paper";
+import { Button, Icon, Text, TouchableRipple, useTheme } from "react-native-paper";
 
+import { PersonAvatar } from "@/src/core/components/PersonAvatar";
+import { ProgressTrack } from "@/src/core/components/ProgressTrack";
 import { systemClock } from "@/src/core/utils/clock";
+import { usePeople } from "@/src/features/members/presentation/hooks/usePeopleNames";
 import { usePersonName } from "@/src/features/profile/presentation/hooks/usePersonName";
 import { radius, spacing } from "@/src/theme/tokens";
 import { checklistProgress, isDone, isOverdueAt, ProjectTask } from "../../domain/entities/ProjectTask";
 import { TaskDeadline } from "../../domain/entities/TaskDeadline";
+import { taskStatusLook } from "./taskStatusLook";
 
-// Una tarea en el tablero (como la tarjeta de Imker): título centrado, barra del
-// checklist, fecha límite («Vence el…», «Vencida el…» en rojo), «Reservada por»
-// y, si está libre, «Reservar tarea». El nombre viene del directorio de B
-// («ti» si es uno mismo; «Otra persona» mientras llega).
+// Una tarea en el tablero: una franja del color de su estado a la izquierda,
+// título y un renglón de la descripción, el avance del checklist, la fecha
+// límite como etiqueta («Vence el…»; «Vencida el…» en rojo) y quién la reservó.
+// Si está libre, «Reservar tarea». El nombre viene del directorio de B («ti» si
+// es uno mismo; «Otra persona» mientras llega).
 export function TaskCard({
   task,
   currentUserId,
@@ -31,60 +35,115 @@ export function TaskCard({
   testID?: string;
 }) {
   const theme = useTheme();
+  const look = taskStatusLook(task.status, theme);
   const overdue = isOverdueAt(task, now());
-  const color = overdue ? theme.colors.error : theme.colors.onSurfaceVariant;
   const day = task.deadline ? TaskDeadline.formatDay(task.deadline) : "";
   const assigneeName = usePersonName(task.assigneeId ?? "");
+  const { photoOf } = usePeople(task.assigneeId ? [task.assigneeId] : []);
+  const mine = task.assigneeId === currentUserId;
+  const shownAssignee = mine ? "ti" : assigneeName;
+  const doneCount = task.subtasks.filter((s) => s.done).length;
+  const muted = theme.colors.onSurfaceVariant;
+
+  const deadlineColors = overdue
+    ? { bg: theme.colors.errorContainer, fg: theme.colors.onErrorContainer }
+    : { bg: theme.colors.elevation.level3, fg: theme.colors.onSurface };
 
   return (
-    <Surface elevation={1} style={[styles.card, { backgroundColor: theme.colors.surface }]} testID={testID}>
-      <TouchableRipple onPress={onOpen} style={styles.body} accessibilityLabel={task.title}>
-        <View style={styles.content}>
-          <Text variant="bodyLarge" numberOfLines={2} style={styles.title}>
-            {task.title}
-          </Text>
-          {task.subtasks.length > 0 ? (
-            <ProgressBar progress={checklistProgress(task)} style={styles.progress} testID={`${testID}.progress`} />
-          ) : null}
-          {task.deadline ? (
-            <View style={styles.row} testID={`${testID}.deadline`}>
-              <MaterialCommunityIcons name={overdue ? "alert-outline" : "calendar-outline"} size={16} color={color} />
-              <Text variant="bodySmall" style={{ color, fontWeight: overdue ? "700" : undefined }}>
-                {overdue ? `Vencida el ${day}` : isDone(task) ? `Límite: ${day}` : `Vence el ${day}`}
+    <View
+      style={[styles.card, { backgroundColor: theme.colors.elevation.level1, borderColor: theme.colors.outlineVariant }]}
+      testID={testID}
+    >
+      <View style={[styles.stripe, { backgroundColor: overdue ? theme.colors.error : look.accent }]} />
+      <View style={styles.main}>
+        <TouchableRipple onPress={onOpen} accessibilityRole="button" accessibilityLabel={task.title} style={styles.body}>
+          <View style={styles.content}>
+            <View style={styles.titleRow}>
+              <Text variant="titleMedium" numberOfLines={2} style={styles.title}>
+                {task.title}
               </Text>
+              <Icon source="chevron-right" size={20} color={muted} />
             </View>
-          ) : null}
-          {task.assigneeId ? (
-            <Text variant="bodySmall" style={[styles.centered, { color: theme.colors.onSurfaceVariant }]}>
-              Reservada por {task.assigneeId === currentUserId ? "ti" : assigneeName}
+            {task.description ? (
+              <Text variant="bodySmall" numberOfLines={1} style={{ color: muted }}>
+                {task.description}
+              </Text>
+            ) : null}
+
+            {task.subtasks.length > 0 ? (
+              <View style={styles.progressRow}>
+                <ProgressTrack progress={checklistProgress(task)} color={isDone(task) ? theme.colors.onSurface : theme.colors.primary} testID={`${testID}.progress`} />
+                <Text variant="labelSmall" style={{ color: muted }}>
+                  {doneCount}/{task.subtasks.length}
+                </Text>
+              </View>
+            ) : null}
+
+            {task.deadline || task.assigneeId ? (
+              <View style={styles.meta}>
+                {task.deadline ? (
+                  <View style={[styles.chip, { backgroundColor: deadlineColors.bg }]} testID={`${testID}.deadline`}>
+                    <Icon source={overdue ? "alert-outline" : "calendar-outline"} size={14} color={deadlineColors.fg} />
+                    <Text variant="labelSmall" style={{ color: deadlineColors.fg, fontWeight: overdue ? "700" : undefined }}>
+                      {overdue ? `Vencida el ${day}` : isDone(task) ? `Límite: ${day}` : `Vence el ${day}`}
+                    </Text>
+                  </View>
+                ) : null}
+                {task.assigneeId ? (
+                  <View style={styles.assignee}>
+                    <PersonAvatar name={mine ? "Tú" : assigneeName} photo={photoOf(task.assigneeId)} size={20} />
+                    <Text variant="labelSmall" style={{ color: muted }} numberOfLines={1}>
+                      Reservada por {shownAssignee}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        </TouchableRipple>
+
+        {task.status === "todo" ? (
+          <View style={[styles.footer, { borderTopColor: theme.colors.outlineVariant }]}>
+            <Text variant="labelMedium" style={{ color: muted }}>
+              {task.assigneeId ? "Lista para empezar" : "Sin responsable"}
             </Text>
-          ) : null}
-        </View>
-      </TouchableRipple>
-      {task.status === "todo" ? (
-        <Button
-          mode="contained"
-          compact
-          onPress={onReserve}
-          disabled={busy}
-          loading={busy}
-          style={styles.reserve}
-          testID={`${testID}.reserve`}
-        >
-          Reservar tarea
-        </Button>
-      ) : null}
-    </Surface>
+            <Button
+              mode="contained"
+              compact
+              icon="hand-back-right-outline"
+              onPress={onReserve}
+              disabled={busy}
+              loading={busy}
+              testID={`${testID}.reserve`}
+            >
+              Reservar tarea
+            </Button>
+          </View>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.md, overflow: "hidden" },
+  card: { flexDirection: "row", borderWidth: 1, borderRadius: radius.md, overflow: "hidden" },
+  stripe: { width: 5 },
+  main: { flex: 1 },
   body: { padding: spacing.md },
-  reserve: { alignSelf: "center", marginBottom: spacing.md },
-  content: { gap: spacing.sm, alignItems: "stretch" },
-  title: { textAlign: "center", fontWeight: "600" },
-  centered: { textAlign: "center" },
-  progress: { height: 5, borderRadius: 3 },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
+  content: { gap: spacing.sm },
+  titleRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
+  title: { flex: 1, fontWeight: "700" },
+  progressRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  meta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
+  chip: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 3 },
+  assignee: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
 });

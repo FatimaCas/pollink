@@ -7,6 +7,8 @@ import { EmptyState } from "@/src/core/components/EmptyState";
 import { TabHeader } from "@/src/core/components/TabHeader";
 import { AccountPanel } from "@/src/features/auth/presentation/components/AccountPanel";
 import { TrustPill } from "@/src/features/trust/presentation/components/TrustPill";
+import { TrustSection } from "@/src/features/trust/presentation/components/TrustSection";
+import { useTrustMetrics } from "@/src/features/trust/presentation/hooks/useTrustMetrics";
 import { spacing } from "@/src/theme/tokens";
 import { CompleteProfileCard } from "../components/CompleteProfileCard";
 import { ProfilePill } from "../components/ProfilePill";
@@ -15,7 +17,7 @@ import { ProfileView } from "../components/ProfileView";
 import { useMyProfileViewModel } from "../viewmodels/useMyProfileViewModel";
 
 // La pestaña Perfil (B2): tu perfil, la tarjeta «Completa tu perfil» si falta
-// algo y tus proyectos. Sin cuenta (sin sesión o invitado) muestra el panel de
+// algo, tus indicadores de confianza (debajo de «Sobre mí») y tus proyectos. Sin cuenta (sin sesión o invitado) muestra el panel de
 // `auth` para entrar o guardar la cuenta. La cabecera común (con Ajustes) va
 // siempre arriba.
 export default function ProfileScreen() {
@@ -23,9 +25,19 @@ export default function ProfileScreen() {
   const navigation = useNavigation();
   const vm = useMyProfileViewModel();
   const { reload } = vm;
+  const trust = useTrustMetrics(vm.profile?.userId ?? "");
+  const { reload: reloadTrust } = trust;
 
-  // Al volver de editar el perfil se vuelve a leer.
-  useEffect(() => navigation.addListener("focus", reload), [navigation, reload]);
+  // Al volver a la pestaña (p. ej. de editar el perfil o de terminar una
+  // tarea) se vuelven a leer el perfil y los indicadores.
+  useEffect(
+    () =>
+      navigation.addListener("focus", () => {
+        reload();
+        reloadTrust();
+      }),
+    [navigation, reload, reloadTrust],
+  );
 
   const shell = (body: React.ReactNode) => (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
@@ -65,9 +77,10 @@ export default function ProfileScreen() {
         actions={
           <>
             <ProfilePill label="Editar perfil" onPress={edit} testID={ProfileScreen.editKey} />
-            <TrustPill userId={vm.profile.userId} onPress={() => navigation.navigate("TrustIndicators", { userId: vm.profile!.userId })} testID={ProfileScreen.trustKey} />
+            <TrustPill score={trust.metrics?.commitment ?? null} testID={ProfileScreen.trustKey} />
           </>
         }
+        afterBio={<TrustSection metrics={trust.metrics} loading={trust.loading} error={trust.error} onRetry={reloadTrust} own />}
       >
         <ProfileProjects userId={vm.profile.userId} emptyText="Todavía no participas en ningún proyecto." onOpenProject={(projectId) => navigation.navigate("ProjectInfo", { projectId })} />
       </ProfileView>

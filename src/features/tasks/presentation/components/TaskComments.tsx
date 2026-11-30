@@ -1,17 +1,17 @@
 import React, { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { Button, Divider, Text, TextInput, useTheme } from "react-native-paper";
+import { Button, Icon, Text, TextInput, useTheme } from "react-native-paper";
 
 import { PersonAvatar } from "@/src/core/components/PersonAvatar";
 import { systemClock } from "@/src/core/utils/clock";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
 import { Formatters } from "@/src/core/utils/formatters";
-import { spacing } from "@/src/theme/tokens";
+import { radius, spacing } from "@/src/theme/tokens";
 import { ProjectTask } from "../../domain/entities/ProjectTask";
 import { useTaskCommentsViewModel } from "../viewmodels/useTaskCommentsViewModel";
 
 // Comentarios de una tarea (como en Imker): caja para escribir, «Comentar» y la
-// lista del más nuevo al más viejo. No hay diseño en Figma: sale de Imker con
+// lista del más nuevo al más viejo, cada uno como un globo con su autor. No hay diseño en Figma: sale de Imker con
 // los tokens de Pollink.
 export function TaskComments({ task, onInputFocus, onInputBlur }: { task: ProjectTask; onInputFocus?: () => void; onInputBlur?: () => void }) {
   const theme = useTheme();
@@ -26,39 +26,42 @@ export function TaskComments({ task, onInputFocus, onInputBlur }: { task: Projec
   };
 
   const total = vm.comments.length;
+  const muted = { color: theme.colors.onSurfaceVariant };
   return (
     <View style={styles.root} testID="taskComments">
-      <Text variant="titleSmall" style={styles.bold}>
-        Comentarios
-      </Text>
-      <TextInput
-        mode="outlined"
-        placeholder="Añade un comentario..."
-        value={text}
-        onChangeText={setText}
-        onFocus={onInputFocus}
-        onBlur={onInputBlur}
-        multiline
-        numberOfLines={2}
-        testID="taskComments.input"
-      />
-      <Button
-        mode="contained"
-        style={styles.send}
-        onPress={submit}
-        loading={vm.sending}
-        disabled={vm.sending || text.trim() === ""}
-        testID="taskComments.send"
-      >
-        Comentar
-      </Button>
+      <View style={[styles.composer, { backgroundColor: theme.colors.elevation.level1, borderColor: theme.colors.outlineVariant }]}>
+        <TextInput
+          mode="outlined"
+          placeholder="Añade un comentario..."
+          value={text}
+          onChangeText={setText}
+          onFocus={onInputFocus}
+          onBlur={onInputBlur}
+          multiline
+          numberOfLines={2}
+          style={{ backgroundColor: theme.colors.background }}
+          testID="taskComments.input"
+        />
+        <Button
+          mode="contained"
+          icon="send"
+          style={styles.send}
+          onPress={submit}
+          loading={vm.sending}
+          disabled={vm.sending || text.trim() === ""}
+          testID="taskComments.send"
+        >
+          Comentar
+        </Button>
+      </View>
 
       {total === 0 ? (
         !vm.loaded ? (
           <ActivityIndicator style={styles.center} testID="taskComments.loading" />
         ) : (
           <View style={styles.center}>
-            <Text variant="bodyMedium" style={styles.centerText} testID="taskComments.empty">
+            <Icon source={vm.error ? "cloud-off-outline" : "comment-text-multiple-outline"} size={36} color={theme.colors.outline} />
+            <Text variant="bodyMedium" style={[styles.centerText, muted]} testID="taskComments.empty">
               {vm.error ?? "Aún no hay comentarios. ¡Sé el primero!"}
             </Text>
             {vm.error ? (
@@ -70,31 +73,27 @@ export function TaskComments({ task, onInputFocus, onInputBlur }: { task: Projec
         )
       ) : (
         <>
-          <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }} testID="taskComments.count">
+          <Text variant="labelLarge" style={muted} testID="taskComments.count">
             {total} comentario{total === 1 ? "" : "s"}
           </Text>
-          <Divider />
           {vm.comments.map((comment) => {
             const author = vm.authorOf(comment);
             return (
               <View key={comment.id} style={styles.comment} testID="taskComments.item">
-                <View style={styles.header}>
-                  <PersonAvatar name={author} photo={vm.photoOf(comment)} size={24} />
-                  <Text variant="labelLarge" style={styles.bold} numberOfLines={1}>
-                    {author}
-                  </Text>
-                  {comment.createdAt ? (
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                      · {Formatters.relative(comment.createdAt, systemClock())}
+                <PersonAvatar name={author} photo={vm.photoOf(comment)} size={32} />
+                <View style={[styles.bubble, { backgroundColor: theme.colors.elevation.level2, borderColor: theme.colors.outlineVariant }]}>
+                  <View style={styles.header}>
+                    <Text variant="labelLarge" style={[styles.bold, styles.author]} numberOfLines={1}>
+                      {author}
                     </Text>
-                  ) : null}
+                    {comment.createdAt ? (
+                      <Text variant="labelSmall" style={muted}>
+                        {Formatters.relative(comment.createdAt, systemClock())}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text variant="bodyMedium">{comment.body}</Text>
                 </View>
-                <Text
-                  variant="bodyMedium"
-                  style={[styles.body, { borderLeftColor: theme.colors.outline }]}
-                >
-                  {comment.body}
-                </Text>
               </View>
             );
           })}
@@ -105,12 +104,14 @@ export function TaskComments({ task, onInputFocus, onInputBlur }: { task: Projec
 }
 
 const styles = StyleSheet.create({
-  root: { gap: spacing.sm },
+  root: { gap: spacing.md },
   bold: { fontWeight: "700" },
+  composer: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   send: { alignSelf: "flex-end" },
-  center: { marginTop: spacing.lg, alignItems: "center" },
+  center: { marginTop: spacing.lg, alignItems: "center", gap: spacing.sm },
   centerText: { textAlign: "center" },
-  comment: { marginTop: spacing.sm },
+  comment: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
+  bubble: { flex: 1, borderWidth: 1, borderRadius: radius.md, borderTopLeftRadius: 4, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: 2 },
   header: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  body: { marginLeft: 10, marginTop: 4, paddingLeft: spacing.md, borderLeftWidth: 2 },
+  author: { flexShrink: 1 },
 });

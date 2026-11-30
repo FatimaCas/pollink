@@ -227,3 +227,9 @@ test("si no cargan los comentarios lo dice y reintentar los trae", async () => {
   expect(await screen.findByText("Ya cargó")).toBeTruthy();
   expect(screen.getByText("Tú")).toBeTruthy();
 });
+
+test("la cabecera dice el estado y quién la reservó", async () => {
+  setup({ getTasks: async () => [task({ status: "doing" })] });
+  expect(await screen.findByTestId("taskDetail.status")).toHaveTextContent(/En progreso$/);
+  expect(screen.getByTestId("taskDetail.assignee")).toHaveTextContent("Reservada por ti");
+});
