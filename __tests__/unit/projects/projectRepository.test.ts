@@ -200,7 +200,11 @@ describe("lecturas de project_member", () => {
   // operación, y nunca cuando basta con lo filtrado.
   function spied() {
     const data = new DummyData({ latencyMs: 0 });
-    const source = new ProjectInMemoryDataSource(data);
+    // Sin las consultas en lote: es el camino de caída cuando no están registradas.
+    const source: ProjectDataSource = Object.assign(new ProjectInMemoryDataSource(data), {
+      readMemberCounts: undefined,
+      readProjectsByIds: undefined,
+    });
     const readMembers = jest.spyOn(source, "readMembers");
     const repo = new ProjectRepositoryImpl(source, () => NOW);
     const project = (row: Row) => data.table(TABLES.project).push({ status: "open", ...row });
@@ -238,5 +242,58 @@ describe("lecturas de project_member", () => {
       return [];
     });
     await expect(repo.getProjectsOfPerson("u_ana")).rejects.toBeInstanceOf(ProjectsFailure);
+  });
+});
+
+describe("consultas en lote", () => {
+  function batched(overrides: Partial<ProjectDataSource> = {}) {
+    const data = new DummyData({ latencyMs: 0 });
+    const inner = new ProjectInMemoryDataSource(data);
+    const source = fake<ProjectDataSource>({
+      readProject: jest.fn((id: string) => inner.readProject(id)),
+      readProjects: (f?: Row) => inner.readProjects(f),
+      readMembers: jest.fn((f?: Row) => inner.readMembers(f)),
+      readProjectsByIds: jest.fn((ids: string[]) => inner.readProjectsByIds(ids)),
+      readMemberCounts: jest.fn((ids: string[]) => inner.readMemberCounts(ids)),
+      ...overrides,
+    });
+    const repo = new ProjectRepositoryImpl(source, () => NOW);
+    const project = (row: Row) => data.table(TABLES.project).push({ status: "open", ...row });
+    return { data, source, repo, project };
+  }
+
+  test("getProjects con varios ids hace una consulta y respeta el orden pedido", async () => {
+    const { repo, source, project, data } = batched();
+    project({ _id: "a" });
+    project({ _id: "b" });
+    data.table(TABLES.projectMember).push(member("a", "u1"), member("a", "u2"), member("b", "u1"));
+    const got = await repo.getProjects(["b", "x", "a"]);
+    expect(got.map((p) => [p.id, p.memberCount])).toEqual([["b", 1], ["a", 2]]);
+    expect(source.readProjectsByIds).toHaveBeenCalledTimes(1);
+    expect(source.readMemberCounts).toHaveBeenCalledTimes(1);
+    expect(source.readProject).not.toHaveBeenCalled();
+    expect(source.readMembers).not.toHaveBeenCalled();
+  });
+
+  test("con un solo id no usa las consultas en lote", async () => {
+    const { repo, source, project } = batched();
+    project({ _id: "a" });
+    await repo.getProjects(["a"]);
+    expect(source.readProjectsByIds).not.toHaveBeenCalled();
+    expect(source.readMemberCounts).not.toHaveBeenCalled();
+  });
+
+  test("si las consultas no están registradas, cae a una lectura por proyecto", async () => {
+    const boom = async () => {
+      throw new RobleApiHttpException(404, "query not found");
+    };
+    const { repo, source, project, data } = batched({ readProjectsByIds: boom, readMemberCounts: boom });
+    project({ _id: "a" });
+    project({ _id: "b" });
+    data.table(TABLES.projectMember).push(member("a", "u1"), member("b", "u1"), member("b", "u2"));
+    const got = await repo.getProjects(["a", "b"]);
+    expect(got.map((p) => [p.id, p.memberCount])).toEqual([["a", 1], ["b", 2]]);
+    expect(source.readProject).toHaveBeenCalledTimes(2);
+    expect(source.readMembers).toHaveBeenCalledTimes(1);
   });
 });

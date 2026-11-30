@@ -34,8 +34,40 @@ export class ProjectRepositoryImpl implements ProjectRepository {
   private async projectsByIds(projectIds: readonly string[], members?: () => Promise<Row[]>) {
     const ids = unique(projectIds);
     if (ids.length === 0) return [];
+    const rows = await this.rowsByIds(ids);
+    return this.withCounts(rows, members);
+  }
+
+  // Una consulta para todos los ids; sin ella (no registrada, sin permiso o
+  // fallida) o con un solo id, una lectura por proyecto.
+  private async rowsByIds(ids: string[]): Promise<Row[]> {
+    const batch = ids.length > 1 ? this.source.readProjectsByIds : undefined;
+    if (batch) {
+      try {
+        const rows = await batch.call(this.source, ids);
+        // En el orden pedido, sin las que no llegaron.
+        const byId = new Map(rows.map((r) => [idOf(r), r]));
+        return ids.flatMap((id) => byId.get(id) ?? []);
+      } catch {
+        // cae al camino de una lectura por proyecto
+      }
+    }
     const rows = await Promise.all(ids.map((id) => this.guard(() => this.source.readProject(id))));
-    return this.withCounts(rows.filter((r): r is Row => r !== null), members);
+    return rows.filter((r): r is Row => r !== null);
+  }
+
+  // Miembros activos por proyecto desde la consulta guardada; `null` si no hay
+  // o falla (entonces se cuenta con la tabla como antes).
+  private async countsByQuery(ids: string[]): Promise<Map<string, number> | null> {
+    const batch = this.source.readMemberCounts;
+    if (!batch) return null;
+    try {
+      const counts = new Map<string, number>();
+      for (const r of await batch.call(this.source, ids)) counts.set(String(r.project_id ?? ""), toNumber(r.member_count));
+      return counts;
+    } catch {
+      return null;
+    }
   }
 
   private async projectsOwnedBy(ownerId: string, members?: () => Promise<Row[]>) {
@@ -121,6 +153,10 @@ export class ProjectRepositoryImpl implements ProjectRepository {
   private async withCounts(rows: Row[], allMembers?: () => Promise<Row[]>): Promise<Project[]> {
     const valid = rows.filter((r) => idOf(r) !== "");
     if (valid.length === 0) return [];
+    if (valid.length > 1) {
+      const counts = await this.countsByQuery(valid.map(idOf));
+      if (counts) return valid.map((r) => toProject(r, counts.get(idOf(r)) ?? 0));
+    }
     const filters = valid.length === 1 ? { project_id: idOf(valid[0]) } : undefined;
     // Con varios proyectos y la tabla ya leída, se reutiliza; con uno solo se lee
     // solo lo suyo (más barato que la tabla).

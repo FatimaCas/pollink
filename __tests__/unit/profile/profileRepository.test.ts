@@ -110,4 +110,27 @@ describe("getPeopleOf", () => {
     const { repo } = setup();
     expect(await repo.getPeopleOf([])).toEqual({});
   });
+
+  test("con varias personas usa la consulta en lote y no lee de una en una", async () => {
+    const { data } = setup();
+    const source = new ProfileInMemoryDataSource(data);
+    const byIds = jest.spyOn(source, "readRowsByIds");
+    const one = jest.spyOn(source, "readRowOf");
+    data.table(TABLES.profile).push({ _id: "1", _owner: "u_ana", name: "Ana" }, { _id: "2", _owner: "u_beto", name: "Beto" });
+    const people = await new ProfileRepositoryImpl(source).getPeopleOf(["u_ana", "u_beto"]);
+    expect(Object.keys(people)).toEqual(["u_ana", "u_beto"]);
+    expect(byIds).toHaveBeenCalledTimes(1);
+    expect(one).not.toHaveBeenCalled();
+  });
+
+  test("si la consulta en lote falla, cae a leer por persona", async () => {
+    const { data } = setup();
+    const source = new ProfileInMemoryDataSource(data);
+    jest.spyOn(source, "readRowsByIds").mockRejectedValue(new Error("query not found"));
+    const rowsOf = jest.spyOn(source, "readRowsOf");
+    data.table(TABLES.profile).push({ _id: "1", _owner: "u_ana", name: "Ana" }, { _id: "2", _owner: "u_beto", name: "Beto" });
+    const people = await new ProfileRepositoryImpl(source).getPeopleOf(["u_ana", "u_beto"]);
+    expect(Object.keys(people)).toEqual(["u_ana", "u_beto"]);
+    expect(rowsOf).toHaveBeenCalledTimes(1);
+  });
 });

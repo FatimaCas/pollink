@@ -9,6 +9,9 @@ export interface ProfileDataSource {
   readRowOf(userId: string): Promise<Row | null>;
   // Las filas de varias personas, una por cada una que tenga.
   readRowsOf(userIds: string[]): Promise<Row[]>;
+  // Lo mismo en una sola consulta guardada. Opcional: si falta o falla, el
+  // repositorio cae a `readRowsOf`.
+  readRowsByIds?(userIds: string[]): Promise<Row[]>;
   createRow(row: Row): Promise<Row>;
   // Escribe solo las columnas de `fields` en la fila `id`.
   updateRow(id: string, fields: Row): Promise<void>;
