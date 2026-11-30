@@ -5,7 +5,7 @@ import { TOKENS } from "@/src/core/di/tokens";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
 import { messageOf } from "@/src/core/utils/formatters";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
-import { ProjectTask } from "../../domain/entities/ProjectTask";
+import { progressOf, ProjectTask } from "../../domain/entities/ProjectTask";
 import { TaskDeadline } from "../../domain/entities/TaskDeadline";
 import { TaskStatus } from "../../domain/entities/TaskStatus";
 import { TaskRepository } from "../../domain/repositories/TaskRepository";
@@ -104,6 +104,8 @@ export function useTaskBoardViewModel(projectId: string) {
     error,
     byStatus,
     total: tasks.length,
+    // Porcentaje entero de tareas terminadas.
+    percent: Math.round(progressOf(tasks)),
     busyTaskId,
     creating,
     userId: currentUser()?.userId ?? null,

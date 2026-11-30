@@ -1,7 +1,7 @@
 import { DummyData, matchesRow } from "@/src/core/data/dummyData";
 import { Row } from "@/src/core/roble/guard";
 import { TABLES } from "@/src/core/roble/tables";
-import { encodeChecklist } from "./TaskRemoteDataSource";
+import { encodeChecklist } from "./encodeChecklist";
 import { TaskDataSource } from "./TaskDataSource";
 
 // Tareas en memoria: las mismas filas que devolvería Roble.

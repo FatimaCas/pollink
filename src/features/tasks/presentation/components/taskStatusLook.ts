@@ -1,3 +1,5 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import type { ComponentProps } from "react";
 import { MD3Theme } from "react-native-paper";
 
 import { TASK_STATUS_LABELS, TaskStatus } from "../../domain/entities/TaskStatus";
@@ -5,9 +7,11 @@ import { TASK_STATUS_LABELS, TaskStatus } from "../../domain/entities/TaskStatus
 // Cómo se ve cada estado de una tarea, igual en todas las pantallas de tareas:
 // `accent` para la franja de la tarjeta, los puntos y las barras; `container` y
 // `onContainer` para las etiquetas.
+export type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
 export type TaskStatusLook = {
   label: string;
-  icon: string;
+  icon: IconName;
   accent: string;
   container: string;
   onContainer: string;

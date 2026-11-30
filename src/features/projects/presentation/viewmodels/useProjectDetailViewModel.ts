@@ -102,5 +102,8 @@ export function useProjectDetailViewModel(projectId: string) {
     }
   };
 
-  return { project, relation, saved, loading, error, reload, toggleSaved };
+  // Se puede pedir unirse si aún no hay vínculo y el proyecto sigue abierto.
+  const canApply = project !== null && (relation === "none" || relation === "saved") && isOpen(project);
+
+  return { project, relation, saved, canApply, loading, error, reload, toggleSaved };
 }

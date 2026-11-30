@@ -45,7 +45,7 @@ export function TaskBoardTab({ projectId }: { projectId: string }) {
 
   const counts = { todo: board.byStatus.todo.length, doing: board.byStatus.doing.length, done: board.byStatus.done.length };
   const total = board.total;
-  const percent = total === 0 ? 0 : Math.round((counts.done * 100) / total);
+  const { percent } = board;
   const empty = EMPTY[column];
 
   return (
