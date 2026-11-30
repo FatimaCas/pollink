@@ -10,6 +10,8 @@ export type ConfirmRequest = {
   title: string;
   message: string;
   confirmLabel: string;
+  // Texto del botón que cierra sin hacer nada; por defecto «Cancelar».
+  cancelLabel?: string;
   // Acciones que no se deshacen (quitar, salir): el botón va en rojo.
   destructive?: boolean;
   run: () => Promise<string | null>;
@@ -77,7 +79,7 @@ export function ConfirmDialog({
         </Dialog.Content>
         <Dialog.Actions>
           <Button textColor={theme.colors.onSurface} onPress={onClose} disabled={busy} testID={`${testID}.cancel`}>
-            Cancelar
+            {shown?.cancelLabel ?? "Cancelar"}
           </Button>
           <Button
             mode="contained"

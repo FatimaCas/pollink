@@ -90,7 +90,7 @@ Antes de subir cambios: `npm run typecheck`, `npm run lint` y `npm run test:ci`.
 
 `roble_seed/seed.sql` llena el proyecto de Roble con los mismos datos de ejemplo
 que `npm run start:local`: 10 personas, 12 proyectos, tareas, solicitudes,
-comentarios, guardados y seguidos. Sigue el modelo de `docs/class_diagram.puml`.
+comentarios, guardados, seguidos y reseñas del creador. Sigue el modelo de `docs/class_diagram.puml`.
 
 1. Registra en la app las 10 cuentas `@demo.com` que se listan en
    `roble_seed/check_users.sql`.

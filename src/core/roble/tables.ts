@@ -13,6 +13,7 @@ export const TABLES = {
   task: "task",
   contribution: "contribution",
   userFollow: "user_follow",
+  memberReview: "member_review",
 } as const;
 
 // Consultas guardadas (`roble_queries/<nombre>.sql`), para `executeQueryByName`.

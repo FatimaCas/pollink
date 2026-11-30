@@ -123,6 +123,17 @@ entity user_follow {
 * createdAt : timestamptz
 }
 
+entity member_review {
+* _id : uuid <<PK>>
+--
+* _owner : text <<FK user_system>>
+* project_id : uuid <<FK project>>
+* reviewee_id : uuid <<FK user_system>>
+* body : text
+* createdAt : timestamptz
+* updatedAt : timestamptz
+}
+
 entity contribution  {
 * _id : uuid <<PK>>
 --
@@ -150,6 +161,10 @@ user_system ||--o{ project_invitation : "invitado"
 project ||--o{ project_invitation : invita
 
 project ||--o{ task
+
+project ||--o{ member_review
+user_system ||--o{ member_review : "_owner (creador)"
+user_system ||--o{ member_review : "reseñado"
 
 user_system ||--o{ user_follow : "sigue"
 user_system ||--o{ user_follow : "seguido"
@@ -185,6 +200,19 @@ Las solicitudes e invitaciones accepted son
   colabora hoy.
 Pendiente: qué pasa cuando alguien se va
 (status o left_at).
+end note
+
+note bottom of member_review
+Reseña del creador sobre el trabajo de una
+  persona del equipo; se ve en su historial.
+Quién la escribió es _owner (Roble lo pone
+  e ignora lo que mande el cliente).
+Solo con el proyecto cerrado, a quien tuvo
+  alguna estancia y nunca a uno mismo.
+Una por (project_id, reviewee_id): guardar
+  otra vez la edita (updatedAt). ROBLE no
+  garantiza unicidad: la app busca antes.
+No es pública: los invitados no la ven.
 end note
 
 note bottom of project_invitation

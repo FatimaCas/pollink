@@ -14,4 +14,5 @@ export const TOKENS = {
   TaskRepo: Symbol("TaskRepo"), // D · tasks
   FollowRepo: Symbol("FollowRepo"), // follows
   FileRepo: Symbol("FileRepo"), // files (bucket de Roble)
+  ReviewRepo: Symbol("ReviewRepo"), // reviews (reseñas del creador al equipo)
 } as const;

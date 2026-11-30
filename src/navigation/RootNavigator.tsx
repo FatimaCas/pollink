@@ -27,6 +27,7 @@ import ProjectInfoScreen from "../features/projects/presentation/screens/Project
 import ProjectsScreen from "../features/projects/presentation/screens/ProjectsScreen";
 import ApplicantDetailScreen from "../features/requests/presentation/screens/ApplicantDetailScreen";
 import CollaborationRequestsScreen from "../features/requests/presentation/screens/CollaborationRequestsScreen";
+import ReviewTeamScreen from "../features/reviews/presentation/screens/ReviewTeamScreen";
 import RequestDecisionScreen from "../features/requests/presentation/screens/RequestDecisionScreen";
 import TaskDetailScreen from "../features/tasks/presentation/screens/TaskDetailScreen";
 import { RootStackParamList, TabParamList } from "./types";
@@ -169,6 +170,9 @@ export default function RootNavigator() {
       <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: "Ajustes" }} />
       <Stack.Screen name="PersonProfile" component={PersonProfileScreen} options={{ title: "" }} />
       <Stack.Screen name="CollaborationHistory" component={CollaborationHistoryScreen} options={{ title: "Historial de colaboración" }} />
+
+      {/* reviews */}
+      <Stack.Screen name="ReviewTeam" component={ReviewTeamScreen} options={{ title: "Reseñar al equipo" }} />
 
       {/* C · projects e invitations */}
       <Stack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={{ title: "" }} />

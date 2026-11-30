@@ -375,6 +375,42 @@
           "nullable": false
         }
       ]
+    },
+    {
+      "table": "member_review",
+      "uses": [
+        "create",
+        "read",
+        "update"
+      ],
+      "owns": true,
+      "columns": [
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "reviewee_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "createdAt",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "updatedAt",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ]
     }
   ]
 }

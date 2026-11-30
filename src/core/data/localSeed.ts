@@ -8,6 +8,7 @@ import { ProfileRepository } from "@/src/features/profile/domain/repositories/Pr
 import { ProjectRepository } from "@/src/features/projects/domain/repositories/ProjectRepository";
 import { FollowRepository } from "@/src/features/follows/domain/repositories/FollowRepository";
 import { JoinRequestRepository } from "@/src/features/requests/domain/repositories/JoinRequestRepository";
+import { ReviewRepository } from "@/src/features/reviews/domain/repositories/ReviewRepository";
 import { TaskRepository } from "@/src/features/tasks/domain/repositories/TaskRepository";
 import { DummyData } from "./dummyData";
 
@@ -56,6 +57,8 @@ type Seed = {
   tasks?: Task[];
   close?: boolean;
   savedBy?: string[];
+  // Reseñas del creador al cerrar: [persona, texto].
+  reviews?: [string, string][];
 };
 
 const PROJECTS: Seed[] = [
@@ -176,6 +179,10 @@ const PROJECTS: Seed[] = [
     skills: ["Cartografía", "Fotografía"],
     team: ["beto", "teo"],
     close: true,
+    reviews: [
+      ["beto", "Recorrió los 30 puestos en dos fines de semana y documentó cada uno con foto y horario. Sus notas de campo fueron la base del mapa."],
+      ["teo", "Publicó el mapa con un día de retraso, pero quedó impecable y fácil de usar. Siempre dispuesto a corregir lo que le pedimos."],
+    ],
     tasks: [
       { title: "Probar y puntuar 30 puestos", days: -20, by: "beto", done: ["Lista", "Visitas"], comments: [["beto", "Las de huevo de Luruaco no tienen rival, discútanme."]] },
       { title: "Subir el mapa", days: -4, by: "teo", done: ["Diseño", "Publicación"] },
@@ -211,6 +218,7 @@ const PROJECTS: Seed[] = [
     skills: ["Digitalización", "Restauración de audio"],
     team: ["ifeoma"],
     close: true,
+    reviews: [["ifeoma", "Digitalizó los 120 casetes sin perder ninguno. Muy cuidadosa con el material y avisó a tiempo cada vez que algo se demoraba."]],
     tasks: [
       { title: "Digitalizar los 120 casetes", days: -30, by: "ifeoma", done: ["Limpiar cabezales", "Digitalizar"] },
       { title: "Catalogar por picó y año", days: -15, by: "anselmo", done: ["Hoja de cálculo", "Etiquetas"] },
@@ -228,6 +236,7 @@ export async function seedLocalData(container: Container): Promise<void> {
   const tasks = container.resolve<TaskRepository>(TOKENS.TaskRepo);
   const discover = container.resolve<DiscoverRepository>(TOKENS.DiscoverRepo);
   const follows = container.resolve<FollowRepository>(TOKENS.FollowRepo);
+  const reviews = container.resolve<ReviewRepository>(TOKENS.ReviewRepo);
 
   const ids: Record<string, string> = {};
   const as = async (key: string) => {
@@ -292,6 +301,9 @@ export async function seedLocalData(container: Container): Promise<void> {
     await as(seed.owner);
     await tasks.recalculateProgress(project.id);
     if (seed.close) await projects.closeProject(project.id);
+    for (const [who, body] of seed.reviews ?? []) {
+      await reviews.saveReview({ projectId: project.id, revieweeId: ids[who], reviewerId: ids[seed.owner], body });
+    }
 
     for (const who of seed.savedBy ?? []) {
       await as(who);
