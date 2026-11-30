@@ -21,7 +21,7 @@ import { DIProvider } from "./src/core/di/DIProvider";
 import { SnackbarProvider } from "./src/core/feedback/SnackbarProvider";
 import { MissingConfigScreen } from "./src/core/components/MissingConfigScreen";
 import { DummyData } from "./src/core/data/dummyData";
-import { seedLocalData } from "./src/core/data/localSeed";
+import { seedLocalData } from "./src/core/di/localSeed";
 import { createLocalContainer } from "./src/core/di/localContainer";
 import { missingRobleConfig, useLocalData } from "./src/core/roble/robleConfig";
 import { SessionProvider, useSession } from "./src/features/auth/presentation/context/SessionContext";

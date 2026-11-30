@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { seedLocalData } from "@/src/core/data/localSeed";
+import { seedLocalData } from "@/src/core/di/localSeed";
 import { DummyData } from "@/src/core/data/dummyData";
 import { createLocalContainer } from "@/src/core/di/localContainer";
 import { TOKENS } from "@/src/core/di/tokens";

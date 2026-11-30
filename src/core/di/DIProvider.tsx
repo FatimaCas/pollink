@@ -2,6 +2,7 @@ import React, { createContext, useContext, useMemo } from "react";
 
 import { createAppContainer } from "./appContainer";
 import { Container } from "./container";
+import { Token } from "./token";
 
 const DIContext = createContext<Container | null>(null);
 
@@ -23,7 +24,7 @@ export function useDI() {
 }
 
 // Resolves one dependency from the container: `const repo = useInject<ListingRepository>(TOKENS.ListingRepo)`.
-export function useInject<T>(token: symbol): T {
+export function useInject<T>(token: Token<T>): T {
   const c = useDI();
   return useMemo(() => c.resolve<T>(token), [c, token]);
 }
