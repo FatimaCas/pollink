@@ -34,4 +34,14 @@ describe("useScopedState", () => {
     rerender({ scope: "a" });
     expect(result.current[0]).toEqual({ n: 0 });
   });
+
+  test("una escritura tardía del dueño anterior no entra en el estado del nuevo", () => {
+    const { result, rerender } = renderHook(({ scope }: { scope: string | null }) => useScopedState(scope, { n: 0 }), { initialProps: { scope: "a" as string | null } });
+    const setOfA = result.current[1];
+    rerender({ scope: "b" });
+    act(() => setOfA({ n: 9 })); // la lectura de «a» llega después del cambio
+    expect(result.current[0]).toEqual({ n: 0 });
+    act(() => result.current[1]({ n: 3 }));
+    expect(result.current[0]).toEqual({ n: 3 });
+  });
 });
