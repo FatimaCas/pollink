@@ -3,7 +3,6 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { TOKENS } from "@/src/core/di/tokens";
 import { useInject } from "@/src/core/di/DIProvider";
 import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
-import { goToLogin } from "@/src/navigation/navigationRef";
 import { AuthFailure, AuthFailureCode } from "../../domain/AuthFailure";
 import { AppUser } from "../../domain/entities/AppUser";
 import { AuthRepository } from "../../domain/repositories/AuthRepository";
@@ -55,9 +54,19 @@ export type SessionViewModel = {
 
 const SessionContext = createContext<SessionViewModel | undefined>(undefined);
 
+// A dónde manda la sesión a la persona. El proveedor no conoce la navegación:
+// la app se la entrega (`App.tsx`) y las pruebas pasan la suya o ninguna.
+export interface SessionNavigation {
+  // Una acción exige cuenta: se abre Login encima de lo que está viendo.
+  goToLogin: () => void;
+  // La sesión caducó: se deja Inicio y Login, sin pantallas de la sesión anterior.
+  resetToLogin: () => void;
+}
+const NO_NAVIGATION: SessionNavigation = { goToLogin: () => {}, resetToLogin: () => {} };
+
 // Quién está dentro. Vive toda la vida de la app: el catálogo es público, así
 // que la sesión es un dato transversal y no el dueño de una pantalla.
-export function SessionProvider({ children }: { children: React.ReactNode }) {
+export function SessionProvider({ children, navigation = NO_NAVIGATION }: { children: React.ReactNode; navigation?: SessionNavigation }) {
   const auth = useInject<AuthRepository>(TOKENS.AuthRepo);
   const snackbar = useSnackbar();
 
@@ -66,6 +75,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guestName, setGuestNameState] = useState<string | null>(null);
+
+  // La navegación se lee de aquí para que los efectos no se reinicien si la
+  // app pasa un objeto nuevo.
+  const navRef = useRef(navigation);
+  useEffect(() => {
+    navRef.current = navigation;
+  }, [navigation]);
 
   // Las acciones leen el usuario de aquí y no del estado: así no se quedan con
   // uno viejo entre renders.
@@ -94,7 +110,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setGuestNameState(null);
       snackbar("Tu sesión caducó. Vuelve a entrar.", { error: true });
-      goToLogin();
+      navRef.current.resetToLogin();
     });
     return () => {
       active = false;
@@ -183,7 +199,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const ensureLoggedIn = useCallback(() => {
     const u = userRef.current;
     if (u && !u.isAnonymous) return true;
-    goToLogin();
+    navRef.current.goToLogin();
     return false;
   }, []);
 
