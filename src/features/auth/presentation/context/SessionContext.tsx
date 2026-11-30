@@ -38,7 +38,8 @@ export type SessionViewModel = {
   login: (email: string, password: string) => Promise<boolean>;
   register: (form: AccountForm) => Promise<boolean>;
   upgrade: (form: AccountForm) => Promise<boolean>;
-  logout: () => Promise<void>;
+  // `false` si no se pudo cerrar (se avisa con un snackbar y la sesión sigue).
+  logout: () => Promise<boolean>;
 
   // El usuario de ahora mismo. Para las acciones que lo necesitan justo después
   // de `ensureWritableSession`, antes de que el estado nuevo llegue al render.
@@ -191,10 +192,16 @@ export function SessionProvider({ children, navigation = NO_NAVIGATION }: { chil
   );
 
   const logout = useCallback(async () => {
-    await auth.logout();
+    try {
+      await auth.logout();
+    } catch (e) {
+      snackbar(e instanceof AuthFailure ? e.message : "No pudimos cerrar la sesión. Intenta de nuevo.", { error: true });
+      return false;
+    }
     setUser(null);
     setGuestNameState(null);
-  }, [auth, setUser]);
+    return true;
+  }, [auth, setUser, snackbar]);
 
   const ensureLoggedIn = useCallback(() => {
     const u = userRef.current;

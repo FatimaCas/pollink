@@ -5,7 +5,7 @@ import {
   RobleApiHttpException,
 } from "roble-client";
 
-import { Row } from "@/src/core/roble/guard";
+import { describeRobleError, Row } from "@/src/core/roble/guard";
 import { AuthFailure } from "../../domain/AuthFailure";
 import { AppUser } from "../../domain/entities/AppUser";
 import { AuthRepository } from "../../domain/repositories/AuthRepository";
@@ -45,7 +45,7 @@ export class AuthRepositoryImpl implements AuthRepository {
   }
 
   logout() {
-    return this.source.logout();
+    return this.guard(() => this.source.logout());
   }
 
   private toUser(profile: Row): AppUser {
@@ -59,7 +59,7 @@ export class AuthRepositoryImpl implements AuthRepository {
     };
   }
 
-  private async guard(action: () => Promise<AppUser>, options: { guest?: boolean } = {}): Promise<AppUser> {
+  private async guard<T>(action: () => Promise<T>, options: { guest?: boolean } = {}): Promise<T> {
     const guestUnavailable = (detail: string) =>
       new AuthFailure(`Entrar sin cuenta no está disponible ahora mismo. (${detail})`, "ANON_UNAVAILABLE");
     try {
@@ -74,6 +74,10 @@ export class AuthRepositoryImpl implements AuthRepository {
       // ANON_AUTH_DISABLED y ANON_REQUIRES_ROW_OWNERSHIP: las dos mitades de la
       // misma configuración, y ninguna es culpa de quien entra.
       if (e instanceof RobleAnonymousAuthException) throw guestUnavailable(e.message);
+      // Sin red, sin respuesta o con el servidor caído no es culpa de la cuenta
+      // ni de la configuración de invitados: se dice qué pasó.
+      const described = describeRobleError(e);
+      if (described && ["NETWORK", "TIMEOUT", "SERVER"].includes(described.kind)) throw new AuthFailure(described.message);
       if (e instanceof RobleApiHttpException) {
         if (options.guest && e.statusCode === 429) {
           throw new AuthFailure(
