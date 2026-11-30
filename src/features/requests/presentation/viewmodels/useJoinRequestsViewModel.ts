@@ -4,17 +4,34 @@ import { useInject } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
 import { messageOf } from "@/src/core/utils/formatters";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
+import { UserProfile } from "@/src/features/profile/domain/entities/UserProfile";
+import { ProfileRepository } from "@/src/features/profile/domain/repositories/ProfileRepository";
+import { ProjectRepository } from "@/src/features/projects/domain/repositories/ProjectRepository";
+import { TrustRepository } from "@/src/features/trust/domain/repositories/TrustRepository";
 import { isPending, JoinRequest } from "../../domain/entities/JoinRequest";
 import { JoinRequestRepository } from "../../domain/repositories/JoinRequestRepository";
 
+// Lo que la tarjeta de una solicitud cuenta de quien la hizo. Llega después de
+// la lista, persona por persona; si algo no se pudo leer, queda sin ese dato.
+export type ApplicantSummary = {
+  profile: UserProfile | null;
+  // Índice general de compromiso; `null` si no tiene historial o falló.
+  commitment: number | null;
+};
+
 // Estado de la lista de solicitudes de un proyecto (la del creador): las
-// pendientes arriba y las ya resueltas después. El nombre sale del directorio
-// de personas de B; mientras no exista se muestra «Tú» / «Aplicante».
+// pendientes y las ya resueltas por separado, el título del proyecto y, de cada
+// aplicante, su perfil y su índice de compromiso para decidir de un vistazo.
 export function useJoinRequestsViewModel(projectId: string) {
   const repo = useInject<JoinRequestRepository>(TOKENS.JoinRequestRepo);
+  const profiles = useInject<ProfileRepository>(TOKENS.ProfileRepo);
+  const trust = useInject<TrustRepository>(TOKENS.TrustRepo);
+  const projects = useInject<ProjectRepository>(TOKENS.ProjectRepo);
   const { currentUser } = useSession();
 
   const [requests, setRequests] = useState<JoinRequest[]>([]);
+  const [summaries, setSummaries] = useState<Record<string, ApplicantSummary>>({});
+  const [projectTitle, setProjectTitle] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -29,6 +46,17 @@ export function useJoinRequestsViewModel(projectId: string) {
         if (cancelled) return;
         setRequests(loaded);
         setError(null);
+        // Los datos de cada aplicante llegan solos; la lista ya se puede ver.
+        for (const userId of new Set(loaded.map((r) => r.userId))) {
+          void Promise.allSettled([profiles.getProfileOf(userId), trust.getTrustMetricsOf(userId)]).then(([p, t]) => {
+            if (cancelled) return;
+            const summary: ApplicantSummary = {
+              profile: p.status === "fulfilled" ? p.value : null,
+              commitment: t.status === "fulfilled" ? t.value.commitment : null,
+            };
+            setSummaries((prev) => ({ ...prev, [userId]: summary }));
+          });
+        }
       } catch (e) {
         if (!cancelled) setError(messageOf(e));
       } finally {
@@ -38,14 +66,40 @@ export function useJoinRequestsViewModel(projectId: string) {
     return () => {
       cancelled = true;
     };
-  }, [repo, projectId, version]);
+  }, [repo, profiles, trust, projectId, version]);
+
+  // El título es un adorno: si no se puede leer, la cabecera no lo muestra.
+  useEffect(() => {
+    let cancelled = false;
+    projects
+      .getProject(projectId)
+      .then((p) => {
+        if (!cancelled) setProjectTitle(p?.title ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [projects, projectId]);
 
   const userId = currentUser()?.userId ?? null;
-  const nameOf = (request: JoinRequest) => (request.userId === userId ? "Tú" : "Aplicante");
+  // `null` mientras llega su perfil. «Aplicante» solo si no tiene nombre.
+  const nameOf = (request: JoinRequest): string | null => {
+    if (request.userId === userId) return "Tú";
+    const summary = summaries[request.userId];
+    if (!summary) return null;
+    return summary.profile?.name || "Aplicante";
+  };
+
+  const pending = requests.filter(isPending);
+  const resolved = requests.filter((r) => !isPending(r));
 
   return {
     requests,
-    pendingCount: requests.filter(isPending).length,
+    pending,
+    resolved,
+    projectTitle,
+    summaryOf: (request: JoinRequest): ApplicantSummary | undefined => summaries[request.userId],
     loading,
     error,
     reload,

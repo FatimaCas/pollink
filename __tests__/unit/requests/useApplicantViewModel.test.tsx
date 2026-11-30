@@ -6,10 +6,15 @@ import { DIProvider } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
 import { InvitationRepository } from "@/src/features/invitations/domain/repositories/InvitationRepository";
 import { MembersRepository } from "@/src/features/members/domain/repositories/MembersRepository";
+import { ProfileRepository } from "@/src/features/profile/domain/repositories/ProfileRepository";
+import { ProjectRepository } from "@/src/features/projects/domain/repositories/ProjectRepository";
 import { JoinRequestRepository } from "@/src/features/requests/domain/repositories/JoinRequestRepository";
+import { NO_TRUST } from "@/src/features/trust/domain/entities/TrustMetrics";
+import { TrustRepository } from "@/src/features/trust/domain/repositories/TrustRepository";
 import { useApplicantViewModel } from "@/src/features/requests/presentation/viewmodels/useApplicantViewModel";
 import { useJoinRequestsViewModel } from "@/src/features/requests/presentation/viewmodels/useJoinRequestsViewModel";
 import { fake } from "../../support/fake";
+import { profile } from "../../support/profileFixtures";
 import { joinRequest } from "../../support/requestFixtures";
 
 jest.mock("@/src/features/auth/presentation/context/SessionContext", () => ({
@@ -17,11 +22,19 @@ jest.mock("@/src/features/auth/presentation/context/SessionContext", () => ({
   useSession: () => require("../../support/sessionMock").fakeSession({ currentUser: () => ({ userId: "u_owner", name: "Dueña", email: "o@x.co", isAnonymous: false }) }),
 }));
 
-function container(requests: Partial<JoinRequestRepository>, members: Partial<MembersRepository> = {}, invitations: Partial<InvitationRepository> = {}) {
+function container(
+  requests: Partial<JoinRequestRepository>,
+  members: Partial<MembersRepository> = {},
+  invitations: Partial<InvitationRepository> = {},
+  { profiles = {}, trust = {} }: { profiles?: Partial<ProfileRepository>; trust?: Partial<TrustRepository> } = {},
+) {
   return new Container()
     .register(TOKENS.JoinRequestRepo, fake<JoinRequestRepository>(requests, "JoinRequestRepo"))
     .register(TOKENS.MembersRepo, fake<MembersRepository>(members, "MembersRepo"))
-    .register(TOKENS.InvitationRepo, fake<InvitationRepository>({ cancelPending: async () => 0, ...invitations }, "InvitationRepo"));
+    .register(TOKENS.InvitationRepo, fake<InvitationRepository>({ cancelPending: async () => 0, ...invitations }, "InvitationRepo"))
+    .register(TOKENS.ProfileRepo, fake<ProfileRepository>({ getProfileOf: async (id) => profile({ userId: id, name: "Ana Ruiz" }), ...profiles }, "ProfileRepo"))
+    .register(TOKENS.TrustRepo, fake<TrustRepository>({ getTrustMetricsOf: async () => NO_TRUST, ...trust }, "TrustRepo"))
+    .register(TOKENS.ProjectRepo, fake<ProjectRepository>({ getProject: async () => null }, "ProjectRepo"));
 }
 function wrap(c: Container) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
@@ -141,6 +154,21 @@ describe("useApplicantViewModel", () => {
     await waitFor(() => expect(result.current.error).toBe("No se encontró la solicitud."));
   });
 
+  test("carga el perfil del aplicante y lo nombra con él", async () => {
+    const c = container({ requestById: async () => joinRequest() });
+    const { result } = renderHook(() => useApplicantViewModel("r1"), { wrapper: wrap(c) });
+    await waitFor(() => expect(result.current.profile).not.toBeNull());
+    expect(result.current.profile?.userId).toBe("u_ana");
+    expect(result.current.name).toBe("Ana Ruiz");
+  });
+
+  test("si el perfil no se puede leer, deja el error", async () => {
+    const c = container({ requestById: async () => joinRequest() }, {}, {}, { profiles: { getProfileOf: async () => { throw new Error("sin red"); } } });
+    const { result } = renderHook(() => useApplicantViewModel("r1"), { wrapper: wrap(c) });
+    await waitFor(() => expect(result.current.error).toBe("sin red"));
+    expect(result.current.profile).toBeNull();
+  });
+
   test("una solicitud ya resuelta no se vuelve a resolver", async () => {
     const decide = jest.fn();
     const c = container({ requestById: async () => joinRequest({ state: "accepted" }), decide });
@@ -152,14 +180,40 @@ describe("useApplicantViewModel", () => {
 });
 
 describe("useJoinRequestsViewModel", () => {
-  test("lista las solicitudes y cuenta las pendientes", async () => {
-    const list = [joinRequest({ id: "a" }), joinRequest({ id: "b", state: "rejected" })];
-    const c = container({ requestsForProject: async () => list });
+  test("separa pendientes y resueltas, y nombra a cada aplicante con su perfil", async () => {
+    const list = [joinRequest({ id: "a" }), joinRequest({ id: "b", userId: "u_bo", state: "rejected" })];
+    const c = container(
+      { requestsForProject: async () => list },
+      {},
+      {},
+      {
+        profiles: { getProfileOf: async (id) => profile({ userId: id, name: id === "u_ana" ? "Ana Ruiz" : "" }) },
+        trust: { getTrustMetricsOf: async (id) => (id === "u_ana" ? { ...NO_TRUST, commitment: 75, hasHistory: true } : NO_TRUST) },
+      },
+    );
     const { result } = renderHook(() => useJoinRequestsViewModel("p1"), { wrapper: wrap(c) });
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.requests).toHaveLength(2);
-    expect(result.current.pendingCount).toBe(1);
+    expect(result.current.pending.map((r) => r.id)).toEqual(["a"]);
+    expect(result.current.resolved.map((r) => r.id)).toEqual(["b"]);
+    await waitFor(() => expect(result.current.nameOf(list[0])).toBe("Ana Ruiz"));
+    expect(result.current.summaryOf(list[0])?.commitment).toBe(75);
+    // Sin nombre en el perfil queda el genérico.
+    await waitFor(() => expect(result.current.nameOf(list[1])).toBe("Aplicante"));
+  });
+
+  test("si el perfil o la confianza de alguien fallan, su tarjeta queda sin esos datos", async () => {
+    const list = [joinRequest({ id: "a" })];
+    const c = container(
+      { requestsForProject: async () => list },
+      {},
+      {},
+      { profiles: { getProfileOf: async () => { throw new Error("x"); } }, trust: { getTrustMetricsOf: async () => { throw new Error("x"); } } },
+    );
+    const { result } = renderHook(() => useJoinRequestsViewModel("p1"), { wrapper: wrap(c) });
+    await waitFor(() => expect(result.current.summaryOf(list[0])).toEqual({ profile: null, commitment: null }));
     expect(result.current.nameOf(list[0])).toBe("Aplicante");
+    expect(result.current.error).toBeNull();
   });
 
   test("un fallo deja el error y reload lo recupera", async () => {

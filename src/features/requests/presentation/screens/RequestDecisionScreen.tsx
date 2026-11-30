@@ -17,6 +17,7 @@ export default function RequestDecisionScreen() {
   const { params } = useRoute<RouteProp<RootStackParamList, "RequestDecision">>();
   const vm = useApplicantViewModel(params.requestId);
   const { accepted } = params;
+  const who = vm.profile?.name || "La persona";
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
@@ -27,9 +28,7 @@ export default function RequestDecisionScreen() {
         {accepted ? "¡Solicitud aceptada!" : "Solicitud rechazada"}
       </Text>
       <Text variant="bodyLarge" style={styles.center} testID="decision.message">
-        {accepted
-          ? "La persona ya es parte del equipo y puede trabajar en las tareas."
-          : "La persona no se unirá al proyecto."}
+        {accepted ? `${who} ya es parte del equipo y puede trabajar en las tareas.` : `${who} no se unirá al proyecto.`}
       </Text>
       <Button
         mode="contained"

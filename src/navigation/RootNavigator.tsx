@@ -135,11 +135,21 @@ const BAR_HEIGHT = 64;
 const styles = StyleSheet.create({
   iconBox: { width: 48, height: 40 },
   bee: { width: 46, height: 37 },
+  card: { flex: 1 },
 });
 
 export default function RootNavigator() {
   return (
-    <Stack.Navigator>
+    <Stack.Navigator
+      screenOptions={{
+        // En la web, el stack deja crecer la pantalla activa con su contenido
+        // (`minHeight: 100%`) para que desplace el documento. Así ningún
+        // `ScrollView` queda acotado, no desplaza, y una barra fija al pie se
+        // va al final del contenido. Con `flex: 1` cada pantalla mide lo que la
+        // ventana y desplaza por dentro, como en el móvil.
+        cardStyle: styles.card,
+      }}
+    >
       <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
 
       {/* A · auth */}
@@ -150,7 +160,7 @@ export default function RootNavigator() {
       {/* A · discover y requests */}
       <Stack.Screen name="ApplicationSent" component={ApplicationSentScreen} options={{ title: "" }} />
       <Stack.Screen name="CollaborationRequests" component={CollaborationRequestsScreen} options={{ title: "Solicitudes" }} />
-      <Stack.Screen name="ApplicantDetail" component={ApplicantDetailScreen} options={{ title: "Solicitud" }} />
+      <Stack.Screen name="ApplicantDetail" component={ApplicantDetailScreen} options={{ title: "Perfil del aplicante" }} />
       <Stack.Screen name="RequestDecision" component={RequestDecisionScreen} options={{ title: "" }} />
 
       {/* B · profile y trust */}
