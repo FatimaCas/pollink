@@ -1,5 +1,8 @@
 import React from "react";
+import { StyleSheet } from "react-native";
 import { Button, Dialog, HelperText, Portal, Text, useTheme } from "react-native-paper";
+
+import { spacing } from "@/src/theme/tokens";
 
 // «¿Postularte al proyecto?»: la confirmación antes de enviar la solicitud.
 export function ConfirmApplicationDialog({
@@ -18,15 +21,16 @@ export function ConfirmApplicationDialog({
   onDismiss: () => void;
 }) {
   const theme = useTheme();
+  const muted = { color: theme.colors.onSurfaceVariant };
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onDismiss} dismissable={!busy}>
         <Dialog.Title>¿Postularte al proyecto?</Dialog.Title>
         <Dialog.Content>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+          <Text variant="bodyMedium" style={muted}>
             Estás a punto de postularte a:
           </Text>
-          <Text variant="titleMedium" style={{ marginTop: 6 }} testID={ConfirmApplicationDialog.titleKey}>
+          <Text variant="titleMedium" style={styles.project} testID={ConfirmApplicationDialog.titleKey}>
             {projectTitle}
           </Text>
           {error ? (
@@ -47,6 +51,8 @@ export function ConfirmApplicationDialog({
     </Portal>
   );
 }
+
+const styles = StyleSheet.create({ project: { marginTop: spacing.xs + 2 } });
 
 ConfirmApplicationDialog.titleKey = "confirmApplication.title";
 ConfirmApplicationDialog.errorKey = "confirmApplication.error";

@@ -6,11 +6,11 @@ import {
   MemberRole,
   MembershipStatus,
   MemberStay,
-  roleOf,
 } from "../../domain/entities/MemberStay";
 import { ProjectMember } from "../../domain/entities/ProjectMember";
 import { MembersRepository } from "../../domain/repositories/MembersRepository";
 import { MembersDataSource } from "../datasources/MembersDataSource";
+import { roleOf } from "./memberRole";
 
 // Estancias y reglas de pertenencia: decide y traduce, no habla con Roble.
 export class MembersRepositoryImpl implements MembersRepository {

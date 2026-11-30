@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useReloadable } from "@/src/core/hooks/useReloadable";
 import { useInject } from "@/src/core/di/DIProvider";
@@ -87,15 +87,19 @@ export function useJoinRequestsViewModel(projectId: string) {
 
   const userId = currentUser()?.userId ?? null;
   // `null` mientras llega su perfil. «Aplicante» solo si no tiene nombre.
-  const nameOf = (request: JoinRequest): string | null => {
-    if (request.userId === userId) return "Tú";
-    const summary = summaries[request.userId];
-    if (!summary) return null;
-    return summary.profile?.name || "Aplicante";
-  };
+  const nameOf = useCallback(
+    (request: JoinRequest): string | null => {
+      if (request.userId === userId) return "Tú";
+      const summary = summaries[request.userId];
+      if (!summary) return null;
+      return summary.profile?.name || "Aplicante";
+    },
+    [userId, summaries],
+  );
 
-  const pending = requests.filter(isPending);
-  const resolved = requests.filter((r) => !isPending(r));
+  const pending = useMemo(() => requests.filter(isPending), [requests]);
+  const resolved = useMemo(() => requests.filter((r) => !isPending(r)), [requests]);
+  const summaryOf = useCallback((request: JoinRequest): ApplicantSummary | undefined => summaries[request.userId], [summaries]);
 
   return {
     refreshing,
@@ -103,7 +107,7 @@ export function useJoinRequestsViewModel(projectId: string) {
     pending,
     resolved,
     projectTitle,
-    summaryOf: (request: JoinRequest): ApplicantSummary | undefined => summaries[request.userId],
+    summaryOf,
     loading,
     error,
     reload,

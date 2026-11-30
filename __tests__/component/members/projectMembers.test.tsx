@@ -7,7 +7,7 @@ import { TaskRepository } from "@/src/features/tasks/domain/repositories/TaskRep
 import { MembersRepository } from "@/src/features/members/domain/repositories/MembersRepository";
 import { FollowRepository } from "@/src/features/follows/domain/repositories/FollowRepository";
 import { ProfileRepository } from "@/src/features/profile/domain/repositories/ProfileRepository";
-import { ProjectMembersTab } from "@/src/features/members/presentation/screens/ProjectMembersScreen";
+import { ProjectMembersTab } from "@/src/features/members/presentation/screens/ProjectMembersTab";
 import { profile } from "../../support/profileFixtures";
 import { fake } from "../../support/fake";
 import { renderScreen } from "../../support/renderScreen";

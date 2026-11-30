@@ -279,11 +279,10 @@ describe("resultado de la decisión (A8)", () => {
     [true, "¡Solicitud aceptada!"],
     [false, "Solicitud rechazada"],
   ])("accepted=%s dice «%s» y vuelve a la lista del proyecto", async (accepted, title) => {
-    mockParams = { requestId: "r1", accepted };
-    renderScreen(RequestDecisionScreen, containerWith({ requestById: async () => joinRequest({ projectId: "p7" }) }));
+    mockParams = { requestId: "r1", projectId: "p7", name: "Ana Ruiz", accepted };
+    renderScreen(RequestDecisionScreen, containerWith({}));
     expect(await screen.findByText(title)).toBeTruthy();
     expect(await screen.findByTestId("decision.message")).toHaveTextContent(/^Ana Ruiz /);
-    await waitFor(() => expect(screen.getByTestId(RequestDecisionScreen.backKey).props.accessibilityState?.disabled).toBeFalsy());
     fireEvent.press(screen.getByTestId(RequestDecisionScreen.backKey));
     expect(mockNavigate).toHaveBeenCalledWith("CollaborationRequests", { projectId: "p7" });
   });

@@ -5,7 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 
 import { SegmentedTabs } from "@/src/core/components/SegmentedTabs";
-import { ProjectMembersTab } from "@/src/features/members/presentation/screens/ProjectMembersScreen";
+import { ProjectMembersTab } from "@/src/features/members/presentation/screens/ProjectMembersTab";
 import { AssignmentsTab } from "@/src/features/tasks/presentation/screens/AssignmentsScreen";
 import { TaskBoardTab } from "@/src/features/tasks/presentation/screens/TaskBoardScreen";
 import type { ProjectWorkspaceTab, RootStackParamList } from "@/src/navigation/types";

@@ -3,17 +3,17 @@ import React, { useState } from "react";
 import { Button, useTheme } from "react-native-paper";
 
 import { ConfirmDialog, ConfirmRequest } from "@/src/core/components/ConfirmDialog";
-import { useProjectMembersViewModel } from "../viewmodels/useProjectMembersViewModel";
+import { useRemoveMemberViewModel } from "../viewmodels/useRemoveMemberViewModel";
 
 // «Quitar del proyecto» desde el perfil de un miembro (B7). Solo lo ve el
 // creador y solo sobre otro miembro: la regla es `canRemove` de Miembros.
 export function RemoveMemberAction({ projectId, userId }: { projectId: string; userId: string }) {
-  const vm = useProjectMembersViewModel(projectId);
+  const vm = useRemoveMemberViewModel(projectId, userId);
   const navigation = useNavigation();
   const theme = useTheme();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
-  const member = vm.members.find((m) => m.userId === userId);
-  if (!member || !vm.canRemove(member)) return null;
+  const { member } = vm;
+  if (!member || !vm.canRemove) return null;
 
   return (
     <>

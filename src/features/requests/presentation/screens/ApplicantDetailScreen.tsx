@@ -52,7 +52,7 @@ export default function ApplicantDetailScreen() {
   const decide = async (accepted: boolean) => {
     setConfirmingReject(false);
     if (await vm.decide(accepted)) {
-      navigation.dispatch(StackActions.replace("RequestDecision", { requestId: request.id, accepted }));
+      navigation.dispatch(StackActions.replace("RequestDecision", { requestId: request.id, projectId: request.projectId, name: vm.profile?.name ?? "", accepted }));
     }
   };
 

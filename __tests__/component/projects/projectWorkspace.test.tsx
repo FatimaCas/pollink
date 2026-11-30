@@ -21,7 +21,7 @@ jest.mock("@react-navigation/native", () => ({
   useRoute: () => ({ params: { projectId: "p1", tab: mockTab } }),
 }));
 // Cada cuerpo ya tiene sus propias pruebas: aquí solo importa cuál se monta.
-jest.mock("@/src/features/members/presentation/screens/ProjectMembersScreen", () => ({
+jest.mock("@/src/features/members/presentation/screens/ProjectMembersTab", () => ({
   ProjectMembersTab: ({ projectId }: { projectId: string }) => <MockBody>members:{projectId}</MockBody>,
 }));
 jest.mock("@/src/features/tasks/presentation/screens/TaskBoardScreen", () => ({
