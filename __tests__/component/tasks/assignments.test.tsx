@@ -1,4 +1,3 @@
-import { Alert } from "react-native";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 
@@ -21,9 +20,11 @@ jest.mock("@/src/features/auth/presentation/context/SessionContext", () => ({
   }),
   SessionProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
+const mockNavigate = jest.fn();
 jest.mock("@react-navigation/native", () => ({
   ...jest.requireActual("@react-navigation/native"),
   useRoute: () => ({ params: { projectId: "p1" } }),
+  useNavigation: () => ({ navigate: mockNavigate, addListener: () => () => {}, setOptions: () => {} }),
 }));
 
 const members = [
@@ -52,16 +53,13 @@ function setup(tasks: Partial<TaskRepository>, memberList = members) {
   return renderScreen(() => <AssignmentsTab projectId="p1" />, c);
 }
 
-async function confirmAlert(label: string) {
-  const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)![2] as { text: string; onPress?: () => void }[];
-  await act(async () => {
-    await buttons.find((b) => b.text === label)!.onPress!();
-  });
+async function confirmDialog() {
+  fireEvent.press(await screen.findByTestId("assignments.confirm.confirm"));
+  await act(async () => {});
 }
 
 beforeEach(() => {
   mockUserId = "u1";
-  jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
 test("muestra «Mis tareas» y una sección por miembro con lo suyo", async () => {
@@ -90,7 +88,8 @@ test("el creador asigna: elige tarea, elige persona y confirma", async () => {
   fireEvent.press(await screen.findByTestId("assignments.assign"));
   fireEvent.press(screen.getByTestId("assignments.pick.t1.press"));
   fireEvent.press(screen.getByTestId("assignments.to.u2"));
-  await confirmAlert("Asignar");
+  expect(await screen.findByText("¿Asignar «Diseñar logo» a Beto Ruiz?")).toBeTruthy();
+  await confirmDialog();
   expect(assignTask).toHaveBeenCalledWith({ task: expect.objectContaining({ id: "t1" }), assigneeId: "u2", requestedBy: "u1" });
   expect(await screen.findByTestId("assignments.doing.u2.t1")).toBeTruthy();
   expect(screen.queryByTestId("assignments.picker")).toBeNull();
@@ -106,8 +105,10 @@ test("si la asignación falla, avisa y no cambia nada", async () => {
   fireEvent.press(await screen.findByTestId("assignments.assign"));
   fireEvent.press(screen.getByTestId("assignments.pick.t1.press"));
   fireEvent.press(screen.getByTestId("assignments.to.u2"));
-  await confirmAlert("Asignar");
-  expect(Alert.alert).toHaveBeenLastCalledWith("No se pudo", "Esta tarea ya tiene responsable.");
+  await confirmDialog();
+  expect(await screen.findByTestId("assignments.confirm.error")).toHaveTextContent("Esta tarea ya tiene responsable.");
+  // El selector sigue abierto: no cambió nada.
+  expect(screen.getByTestId("assignments.picker")).toBeTruthy();
 });
 
 test("quien no es el creador no ve «Asignar tarea»", async () => {
@@ -129,4 +130,15 @@ test("un error de carga se puede reintentar", async () => {
   fail = false;
   fireEvent.press(screen.getByText("Reintentar"));
   expect(await screen.findByTestId("assignments.mine")).toBeTruthy();
+});
+
+test("tocar una tarea de una sección abre su detalle", async () => {
+  setup({ getTasks: async () => [task({ status: "doing", assigneeId: "u2" })] });
+  fireEvent.press(await screen.findByTestId("assignments.doing.u2.t1.press"));
+  expect(mockNavigate).toHaveBeenCalledWith("TaskDetail", { projectId: "p1", taskId: "t1" });
+});
+
+test("cada miembro dice cuánto tiene en curso y terminado", async () => {
+  setup({ getTasks: async () => [task({ id: "t1", status: "doing", assigneeId: "u2" }), task({ id: "t2", status: "done", assigneeId: "u2" }), task({ id: "t3", status: "done", assigneeId: "u2" })] });
+  expect(await screen.findByText("1 en curso · 2 terminadas")).toBeTruthy();
 });

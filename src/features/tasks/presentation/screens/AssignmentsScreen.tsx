@@ -1,22 +1,29 @@
+import { useNavigation } from "@react-navigation/native";
 import React, { useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
-import { Button, Surface, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { Avatar, Button, Icon, Text, TouchableRipple, useTheme } from "react-native-paper";
 
+import { ConfirmDialog, ConfirmRequest } from "@/src/core/components/ConfirmDialog";
 import { EmptyState } from "@/src/core/components/EmptyState";
-import { PersonRow } from "@/src/core/components/PersonRow";
+import { ProgressTrack } from "@/src/core/components/ProgressTrack";
+import { initialsOf } from "@/src/core/utils/formatters";
 import { radius, spacing } from "@/src/theme/tokens";
 import { ProjectTask } from "../../domain/entities/ProjectTask";
+import { TaskRow } from "../components/TaskRow";
 import { useAssignmentsViewModel } from "../viewmodels/useAssignmentsViewModel";
 
-// «Asignaciones» de un proyecto: «Mis tareas» arriba y una sección por miembro
-// con lo que tiene en curso y terminado. El creador puede asignar una tarea
-// pendiente: elige la tarea, elige a la persona y confirma. Sin diseño en Figma:
-// usa el estilo de `PersonRow` y de las tarjetas de tarea.
+// «Asignaciones» de un proyecto: «Mis tareas» arriba y una tarjeta por miembro
+// con su avance y lo que tiene en curso y terminado. El creador puede asignar
+// una tarea pendiente en dos pasos: elige la tarea, elige a la persona y
+// confirma. Tocar una tarea abre su detalle. Sin diseño en Figma: sigue las
+// tarjetas y los colores de estado del tablero.
 export function AssignmentsTab({ projectId }: { projectId: string }) {
   const theme = useTheme();
+  const navigation = useNavigation();
   const vm = useAssignmentsViewModel(projectId);
   // El paso del flujo de asignar: nada, elegir tarea o elegir persona.
   const [picking, setPicking] = useState<"task" | ProjectTask | null>(null);
+  const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
 
   if (vm.loading) return <ActivityIndicator style={styles.center} testID="assignments.loading" />;
 
@@ -32,97 +39,187 @@ export function AssignmentsTab({ projectId }: { projectId: string }) {
   }
 
   const confirmAssign = (task: ProjectTask, assigneeId: string) =>
-    Alert.alert("Asignar tarea", `¿Asignar «${task.title}» a ${vm.nameOf(assigneeId)}?`, [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Asignar",
-        onPress: async () => {
-          const failure = await vm.assign(task, assigneeId);
-          if (failure) Alert.alert("No se pudo", failure);
-          else setPicking(null);
-        },
-      },
-    ]);
+    setConfirming({
+      title: "Asignar tarea",
+      message: `¿Asignar «${task.title}» a ${vm.nameOf(assigneeId)}?`,
+      confirmLabel: "Asignar",
+      run: () => vm.assign(task, assigneeId),
+      after: () => setPicking(null),
+    });
 
-  const taskLine = (task: ProjectTask, testID: string, onPress?: () => void) => (
-    <Surface key={task.id} elevation={1} style={[styles.task, { backgroundColor: theme.colors.surface }]} testID={testID}>
-      {onPress ? (
-        <Button onPress={onPress} testID={`${testID}.press`} textColor={theme.colors.onSurface} contentStyle={styles.taskContent}>
-          {task.title}
-        </Button>
-      ) : (
-        <Text variant="bodyLarge" style={styles.taskText}>
-          {task.title}
-        </Text>
-      )}
-    </Surface>
-  );
+  const open = (task: ProjectTask) => navigation.navigate("TaskDetail", { projectId, taskId: task.id });
+  const muted = { color: theme.colors.onSurfaceVariant };
+  const cardStyle = [styles.card, { backgroundColor: theme.colors.elevation.level1, borderColor: theme.colors.outlineVariant }];
 
   const taskList = (tasks: ProjectTask[], empty: string, id: string) =>
     tasks.length === 0 ? (
-      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+      <Text variant="bodySmall" style={muted}>
         {empty}
       </Text>
     ) : (
-      tasks.map((t) => taskLine(t, `assignments.${id}.${t.id}`))
+      <View style={styles.rows}>
+        {tasks.map((t) => (
+          <TaskRow key={t.id} task={t} onPress={() => open(t)} testID={`assignments.${id}.${t.id}`} />
+        ))}
+      </View>
     );
+
+  const myDoing = vm.mine?.doing ?? [];
 
   return (
     <ScrollView style={{ backgroundColor: theme.colors.background }} contentContainerStyle={styles.list} testID="assignments.screen">
       {vm.canAssign ? (
         picking === null ? (
-          <Button mode="contained" onPress={() => setPicking("task")} testID="assignments.assign">
-            Asignar tarea
-          </Button>
+          <View style={[cardStyle, styles.assignCard]}>
+            <View style={[styles.badge, { backgroundColor: theme.colors.primary }]}>
+              <Icon source="account-arrow-right-outline" size={22} color={theme.colors.onPrimary} />
+            </View>
+            <View style={styles.flex}>
+              <Text variant="titleSmall" style={styles.bold}>
+                Reparte el trabajo
+              </Text>
+              <Text variant="bodySmall" style={muted}>
+                {vm.pending.length === 1 ? "1 tarea pendiente sin responsable." : `${vm.pending.length} tareas pendientes sin responsable.`}
+              </Text>
+            </View>
+            <Button mode="contained" compact onPress={() => setPicking("task")} testID="assignments.assign">
+              Asignar tarea
+            </Button>
+          </View>
         ) : (
-          <View style={styles.block} testID="assignments.picker">
-            <Text variant="titleMedium">{picking === "task" ? "¿Qué tarea?" : `¿Quién hace «${picking.title}»?`}</Text>
+          <View style={[cardStyle, styles.block, { borderColor: theme.colors.primary }]} testID="assignments.picker">
+            <Text variant="labelMedium" style={muted}>
+              Paso {picking === "task" ? "1" : "2"} de 2
+            </Text>
+            <Text variant="titleMedium" style={styles.bold}>
+              {picking === "task" ? "¿Qué tarea?" : `¿Quién hace «${picking.title}»?`}
+            </Text>
             {picking === "task" ? (
               vm.pending.length === 0 ? (
-                <Text variant="bodyMedium">No hay tareas pendientes sin responsable.</Text>
+                <Text variant="bodyMedium" style={muted}>
+                  No hay tareas pendientes sin responsable.
+                </Text>
               ) : (
-                vm.pending.map((t) => taskLine(t, `assignments.pick.${t.id}`, () => setPicking(t)))
+                <View style={styles.rows}>
+                  {vm.pending.map((t) => (
+                    <TaskRow key={t.id} task={t} onPress={() => setPicking(t)} testID={`assignments.pick.${t.id}`} />
+                  ))}
+                </View>
               )
             ) : (
-              vm.members.map((m) => (
-                <PersonRow
-                  key={m.userId}
-                  name={vm.nameOf(m.userId)}
-                  testID={`assignments.to.${m.userId}`}
-                  onPress={() => confirmAssign(picking, m.userId)}
-                />
-              ))
+              <View style={styles.rows}>
+                {vm.members.map((m) => {
+                  const name = vm.nameOf(m.userId);
+                  return (
+                    <TouchableRipple
+                      key={m.userId}
+                      onPress={() => confirmAssign(picking, m.userId)}
+                      accessibilityRole="button"
+                      accessibilityLabel={name}
+                      style={[styles.personPick, { borderColor: theme.colors.outlineVariant, backgroundColor: theme.colors.background }]}
+                      testID={`assignments.to.${m.userId}`}
+                    >
+                      <View style={styles.personRow}>
+                        <PersonAvatar name={name} size={32} />
+                        <Text variant="bodyLarge" style={styles.flex} numberOfLines={1}>
+                          {name}
+                        </Text>
+                        <Icon source="chevron-right" size={18} color={theme.colors.onSurfaceVariant} />
+                      </View>
+                    </TouchableRipple>
+                  );
+                })}
+              </View>
             )}
-            <Button onPress={() => setPicking(null)} textColor={theme.colors.onSurface} testID="assignments.cancel">
-              Cancelar
-            </Button>
+            <View style={styles.pickerActions}>
+              {picking !== "task" ? (
+                <Button icon="arrow-left" textColor={theme.colors.onSurface} onPress={() => setPicking("task")}>
+                  Otra tarea
+                </Button>
+              ) : null}
+              <Button onPress={() => setPicking(null)} textColor={theme.colors.onSurface} testID="assignments.cancel">
+                Cancelar
+              </Button>
+            </View>
           </View>
         )
       ) : null}
 
-      <View style={styles.block} testID="assignments.mine">
-        <Text variant="titleMedium">Mis tareas</Text>
-        {taskList(vm.mine?.doing ?? [], "No tienes tareas en curso.", "mine")}
+      <View style={[cardStyle, styles.block]} testID="assignments.mine">
+        <View style={styles.sectionHeader}>
+          <Icon source="account-check-outline" size={20} color={theme.colors.onSurface} />
+          <Text variant="titleMedium" style={[styles.bold, styles.flex]}>
+            Mis tareas
+          </Text>
+          <View style={[styles.count, { backgroundColor: theme.colors.primaryContainer }]}>
+            <Text variant="labelMedium" style={{ color: theme.colors.onPrimaryContainer }}>
+              {myDoing.length} en curso
+            </Text>
+          </View>
+        </View>
+        {taskList(myDoing, "No tienes tareas en curso.", "mine")}
       </View>
 
-      {vm.sections.map(({ member, doing, done }) => (
-        <View key={member.userId} style={styles.block} testID={`assignments.section.${member.userId}`}>
-          <PersonRow name={vm.nameOf(member.userId)} testID={`assignments.person.${member.userId}`} />
-          <Text variant="labelLarge">En curso</Text>
-          {taskList(doing, "Nada en curso.", `doing.${member.userId}`)}
-          <Text variant="labelLarge">Terminadas</Text>
-          {taskList(done, "Nada terminado.", `done.${member.userId}`)}
-        </View>
-      ))}
+      {vm.sections.length > 0 ? (
+        <Text variant="titleMedium" style={[styles.bold, styles.teamTitle]}>
+          Equipo
+        </Text>
+      ) : null}
+
+      {vm.sections.map(({ member, doing, done }) => {
+        const name = vm.nameOf(member.userId);
+        const total = doing.length + done.length;
+        return (
+          <View key={member.userId} style={[cardStyle, styles.block]} testID={`assignments.section.${member.userId}`}>
+            <View style={styles.personRow}>
+              <PersonAvatar name={name} size={40} />
+              <View style={styles.flex}>
+                <Text variant="titleMedium" style={styles.bold} numberOfLines={1} testID={`assignments.person.${member.userId}.name`}>
+                  {name}
+                </Text>
+                <Text variant="bodySmall" style={muted}>
+                  {doing.length} en curso · {done.length} terminada{done.length === 1 ? "" : "s"}
+                </Text>
+              </View>
+            </View>
+            {total > 0 ? <ProgressTrack progress={done.length / total} color={theme.colors.onSurface} /> : null}
+
+            <Text variant="labelLarge" style={[styles.subheading, muted]}>
+              EN CURSO
+            </Text>
+            {taskList(doing, "Nada en curso.", `doing.${member.userId}`)}
+            <Text variant="labelLarge" style={[styles.subheading, muted]}>
+              TERMINADAS
+            </Text>
+            {taskList(done, "Nada terminado.", `done.${member.userId}`)}
+          </View>
+        );
+      })}
+      <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} testID="assignments.confirm" />
     </ScrollView>
   );
 }
 
+function PersonAvatar({ name, size }: { name: string; size: number }) {
+  const theme = useTheme();
+  return <Avatar.Text size={size} label={initialsOf(name)} color={theme.colors.onPrimary} style={{ backgroundColor: theme.colors.primary }} />;
+}
+
 const styles = StyleSheet.create({
   center: { marginTop: spacing.xl },
-  list: { padding: spacing.gutter, gap: spacing.lg },
+  list: { padding: spacing.gutter, gap: spacing.md, paddingBottom: spacing.xl },
+  card: { borderWidth: 1, borderRadius: radius.md, padding: spacing.lg },
+  assignCard: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  badge: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   block: { gap: spacing.sm },
-  task: { borderRadius: radius.md },
-  taskContent: { justifyContent: "flex-start" },
-  taskText: { padding: spacing.md },
+  rows: { gap: spacing.sm },
+  flex: { flex: 1 },
+  bold: { fontWeight: "700" },
+  sectionHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  count: { borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  teamTitle: { marginTop: spacing.sm },
+  personRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  personPick: { borderWidth: 1, borderRadius: radius.sm + 3, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, overflow: "hidden" },
+  subheading: { marginTop: spacing.xs, letterSpacing: 0.5 },
+  pickerActions: { flexDirection: "row", justifyContent: "flex-end", gap: spacing.sm },
 });

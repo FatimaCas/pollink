@@ -8,7 +8,6 @@ import { FollowRepository } from "@/src/features/follows/domain/repositories/Fol
 import { MembersRepository } from "@/src/features/members/domain/repositories/MembersRepository";
 import { RemoveMemberAction } from "@/src/features/members/presentation/components/RemoveMemberAction";
 import { TaskRepository } from "@/src/features/tasks/domain/repositories/TaskRepository";
-import { Alert } from "react-native";
 import { ProfileRepository } from "@/src/features/profile/domain/repositories/ProfileRepository";
 import { ProfileView } from "@/src/features/profile/presentation/components/ProfileView";
 import CollaborationHistoryScreen from "@/src/features/profile/presentation/screens/CollaborationHistoryScreen";
@@ -124,13 +123,10 @@ describe("PersonProfileScreen", () => {
   });
 
   describe("quitar del proyecto", () => {
-    beforeEach(() => jest.spyOn(Alert, "alert").mockImplementation(() => {}));
     const at = (userId: string, role: "owner" | "collaborator") => ({ userId, role, joinedAt: new Date(2026, 9, 1) });
-    const confirmAlert = async (label: string) => {
-      const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)![2] as { text: string; onPress?: () => void }[];
-      await act(async () => {
-        await buttons.find((b) => b.text === label)!.onPress!();
-      });
+    const confirmDialog = async () => {
+      fireEvent.press(await screen.findByTestId(`${RemoveMemberAction.key}.confirm.confirm`));
+      await act(async () => {});
     };
 
     test("el creador quita al miembro, se liberan sus tareas y vuelve atrás", async () => {
@@ -139,7 +135,7 @@ describe("PersonProfileScreen", () => {
       const release = jest.fn().mockResolvedValue(0);
       setup({ members: { activeMembers: async () => [at("u2", "owner"), at("u9", "collaborator")], remove }, tasks: { releaseUnfinishedTasks: release } });
       fireEvent.press(await screen.findByTestId(RemoveMemberAction.key));
-      await confirmAlert("Quitar");
+      await confirmDialog();
       expect(remove).toHaveBeenCalledWith({ projectId: "p1", memberUserId: "u9", requestedBy: "u2" });
       expect(release).toHaveBeenCalledWith({ projectId: "p1", userId: "u9" });
       expect(mockGoBack).toHaveBeenCalled();
@@ -149,8 +145,8 @@ describe("PersonProfileScreen", () => {
       mockParams = { userId: "u9", projectId: "p1" };
       setup({ members: { activeMembers: async () => [at("u2", "owner"), at("u9", "collaborator")], remove: jest.fn().mockRejectedValue(new Error("sin red")) } });
       fireEvent.press(await screen.findByTestId(RemoveMemberAction.key));
-      await confirmAlert("Quitar");
-      expect((Alert.alert as jest.Mock).mock.calls.at(-1)![0]).toBe("No se pudo");
+      await confirmDialog();
+      expect(await screen.findByTestId(`${RemoveMemberAction.key}.confirm.error`)).toHaveTextContent("sin red");
       expect(mockGoBack).not.toHaveBeenCalled();
     });
 
