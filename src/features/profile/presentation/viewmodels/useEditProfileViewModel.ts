@@ -6,7 +6,6 @@ import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
 import { messageOf } from "@/src/core/utils/formatters";
 import { FileRepository, ImageToUpload } from "@/src/features/files/domain/repositories/FileRepository";
 import { isDirectUrl } from "@/src/core/utils/fileRef";
-import { pickImage } from "@/src/features/files/presentation/pickImage";
 import { cleanLabels } from "@/src/features/projects/domain/entities/Project";
 import { ProfileRepository } from "../../domain/repositories/ProfileRepository";
 
@@ -71,15 +70,10 @@ export function useEditProfileViewModel() {
 
   const removeSkill = (index: number) => setSkills((s) => s.filter((_, i) => i !== index));
 
-  const choosePhoto = async () => {
-    try {
-      const picked = await pickImage("avatars", [1, 1]);
-      if (!picked) return;
-      setNewPhoto(picked);
-      setPhotoRemoved(false);
-    } catch (e) {
-      show(`No se pudo abrir la galería. ${messageOf(e)}`, { error: true });
-    }
+  // La vista abre la galería y entrega la imagen elegida.
+  const setPhoto = (image: ImageToUpload) => {
+    setNewPhoto(image);
+    setPhotoRemoved(false);
   };
   const removePhoto = () => {
     setNewPhoto(null);
@@ -134,7 +128,7 @@ export function useEditProfileViewModel() {
     removeSkill,
     photoUri: newPhoto?.uri ?? null,
     shownPhoto,
-    choosePhoto,
+    setPhoto,
     removePhoto,
     error,
     saving,

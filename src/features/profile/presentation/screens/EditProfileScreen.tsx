@@ -3,6 +3,9 @@ import React from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Button, Text, TouchableRipple, useTheme } from "react-native-paper";
 
+import { useSnackbar } from "@/src/core/feedback/SnackbarProvider";
+import { messageOf } from "@/src/core/utils/formatters";
+import { pickImage } from "@/src/features/files/presentation/pickImage";
 import { EmptyState } from "@/src/core/components/EmptyState";
 import { useSession } from "@/src/features/auth/presentation/context/SessionContext";
 import { spacing } from "@/src/theme/tokens";
@@ -17,6 +20,7 @@ export default function EditProfileScreen() {
   const navigation = useNavigation();
   const { displayName } = useSession();
   const vm = useEditProfileViewModel();
+  const show = useSnackbar();
 
   if (vm.loading) return <ActivityIndicator style={styles.flex} testID={EditProfileScreen.loadingKey} />;
 
@@ -35,6 +39,15 @@ export default function EditProfileScreen() {
     );
   }
 
+  const choosePhoto = async () => {
+    try {
+      const picked = await pickImage("avatars", [1, 1]);
+      if (picked) vm.setPhoto(picked);
+    } catch (e) {
+      show(`No se pudo abrir la galería. ${messageOf(e)}`, { error: true });
+    }
+  };
+
   const submit = async () => {
     if (await vm.save()) navigation.goBack();
   };
@@ -47,7 +60,7 @@ export default function EditProfileScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <TouchableRipple
-            onPress={vm.choosePhoto}
+            onPress={choosePhoto}
             disabled={vm.saving}
             borderless
             style={styles.avatar}
@@ -64,7 +77,7 @@ export default function EditProfileScreen() {
             <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
               Cuéntale al resto de la gente quién eres.
             </Text>
-            <Button compact onPress={vm.choosePhoto} disabled={vm.saving} style={styles.photoButton}>
+            <Button compact onPress={choosePhoto} disabled={vm.saving} style={styles.photoButton}>
               {vm.photoUri || vm.shownPhoto ? "Cambiar foto" : "Elegir foto"}
             </Button>
             {vm.photoUri || vm.shownPhoto ? (

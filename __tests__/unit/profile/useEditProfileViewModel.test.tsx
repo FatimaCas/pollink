@@ -2,7 +2,6 @@ import { act, renderHook, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 import { FileRepository } from "@/src/features/files/domain/repositories/FileRepository";
-import { pickImage } from "@/src/features/files/presentation/pickImage";
 import { Container } from "@/src/core/di/container";
 import { DIProvider } from "@/src/core/di/DIProvider";
 import { TOKENS } from "@/src/core/di/tokens";
@@ -13,7 +12,6 @@ import { fake } from "../../support/fake";
 import { profile } from "../../support/profileFixtures";
 
 const mockShow = jest.fn();
-jest.mock("@/src/features/files/presentation/pickImage", () => ({ pickImage: jest.fn() }));
 jest.mock("@/src/core/feedback/SnackbarProvider", () => ({ useSnackbar: () => mockShow }));
 
 function render(repo: Partial<ProfileRepository> = {}, files: Partial<FileRepository> = {}) {
@@ -135,12 +133,11 @@ describe("foto de perfil", () => {
   const ready = async (r: ReturnType<typeof render>) => waitFor(() => expect(r.result.current.loading).toBe(false));
 
   test("elegir una foto la sube al guardar, la manda y borra la anterior", async () => {
-    (pickImage as jest.Mock).mockResolvedValue(picked);
     const uploadImage = jest.fn(async () => "nueva");
     const remove = jest.fn(async () => undefined);
     const r = render({ getMyProfile: async () => profile({ photo: "vieja" }) }, { uploadImage, remove });
     await ready(r);
-    await act(async () => r.result.current.choosePhoto());
+    act(() => r.result.current.setPhoto(picked));
     expect(r.result.current.photoUri).toBe(picked.uri);
     await act(async () => {
       await r.result.current.save();
@@ -169,14 +166,13 @@ describe("foto de perfil", () => {
   });
 
   test("si guardar falla, borra la foto recién subida y conserva la anterior", async () => {
-    (pickImage as jest.Mock).mockResolvedValue(picked);
     const remove = jest.fn(async () => undefined);
     const r = render(
       { updateMyProfile: async () => { throw new Error("sin red"); } },
       { uploadImage: async () => "nueva", remove },
     );
     await ready(r);
-    await act(async () => r.result.current.choosePhoto());
+    act(() => r.result.current.setPhoto(picked));
     await act(async () => {
       expect(await r.result.current.save()).toBe(false);
     });
