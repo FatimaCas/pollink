@@ -14,6 +14,9 @@ export class FileRemoteDataSource implements FileDataSource {
   }
 
   async downloadUrl(fileId: string) {
+    // El bucket no es público: sin sesión daría 401. Se evita la petición y la
+    // imagen cae a su `fallback`.
+    if (!this.client.db.isLoggedIn) throw new Error("Sin sesión: el archivo requiere cuenta.");
     const { downloadUrl } = await this.client.db.files.getDownloadUrl(fileId);
     return downloadUrl;
   }
