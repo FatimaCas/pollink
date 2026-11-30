@@ -108,7 +108,7 @@ export function MyProjectCard({
 const styles = StyleSheet.create({
   card: { borderRadius: radius.md, marginHorizontal: spacing.gutter, marginBottom: spacing.md, overflow: "hidden" },
   content: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.xs },
-  photo: { aspectRatio: 16 / 7, borderRadius: radius.sm, overflow: "hidden", marginBottom: spacing.xs },
+  photo: { aspectRatio: 4 / 3, borderRadius: radius.sm, overflow: "hidden", marginBottom: spacing.xs },
   titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   title: { flex: 1 },
   // El botón no agranda la fila: se come su margen y parte del relleno.

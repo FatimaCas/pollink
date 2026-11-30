@@ -14,9 +14,9 @@ const MAX_SKILLS = 4;
 // Imker: carreras, imagen con el marcador de guardar, título, descripción y
 // habilidades requeridas (solo los chips, sin rótulo). No lleva «Leer más»: tocar la tarjeta abre el proyecto.
 //
-// Ocupa todo el alto que le dé su contenedor: el texto toma lo que necesita y
-// la imagen el resto, así que quien la monta le fija la altura (una página del
-// feed o un `style` con `height`).
+// La imagen va en 4:3 (igual que el recorte al elegirla) y el texto va debajo; si
+// la tarjeta es más alta que su contenido, sobra espacio abajo. Quien la monta
+// le fija la altura (una página del feed o un `style` con `height`).
 export function ProjectCard({
   project,
   saved,
@@ -102,7 +102,7 @@ export function ProjectCard({
 const styles = StyleSheet.create({
   card: { borderRadius: radius.md * 2, overflow: "hidden" },
   content: { flex: 1, padding: spacing.md, gap: spacing.md },
-  image: { flex: 1, minHeight: 96, borderRadius: radius.md + spacing.xs, overflow: "hidden" },
+  image: { aspectRatio: 4 / 3, borderRadius: radius.md + spacing.xs, overflow: "hidden" },
   placeholder: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
   mascot: { width: 88, height: 88 },
   bookmark: { position: "absolute", top: 0, right: 0, margin: spacing.sm },
